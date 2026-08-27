@@ -7,6 +7,8 @@ dataset:
   fields:
     - perimetre
     - nature
+    - date
+    - heure
     - date_heure
     - consommation
     - prevision_j1
@@ -17,4 +19,6 @@ ingestion:
   default_start: "2016-01-01"
   default_end_exclusive: "2025-01-01"
   timeout_seconds: 120
+  max_attempts: 3
+  retry_backoff_seconds: 2
   chunk: month

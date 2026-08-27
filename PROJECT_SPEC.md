@@ -50,6 +50,22 @@ $$
 
 when both half-hour observations are available.
 
+Here, hour (t) is an elapsed UTC-hour bin. The canonical table preserves the complete
+expected UTC grid from 2016-01-01 00:00 inclusive through 2025-01-01 00:00 exclusive. If
+either half-hour observation is unavailable, the hourly target remains null; it is not
+imputed in v1.0.
+
+The hourly `target_quality_status` is derived from both contributing RTE source statuses:
+`definitive` when both are definitive, `consolidated` when both are consolidated, and `mixed`
+when they disagree. Empty and partial hours are labelled `missing` and `incomplete`,
+respectively. Scientific benchmarks that require final targets select
+`target_quality_status == "definitive"` rather than excluding dates.
+
+Null targets remain in the canonical timeline but are excluded from model fitting and from
+MAE, RMSE, WAPE, and Bias. Missing historical load also remains explicit when later lagged or
+rolling features are built; downstream code must decide whether a forecast row is usable and
+must not silently interpolate the unavailable observation.
+
 ---
 
 ## 2.2 Forecast origin
@@ -341,6 +357,10 @@ forecast_point
 ```
 
 Actual timestamps should use PostgreSQL `TIMESTAMPTZ`.
+
+`load_hourly` stores `ts_utc`, nullable `load_mw`, `observation_count`,
+`target_quality_status`, and `created_at`. Its primary key is `ts_utc`; missing targets are
+retained as rows with a null load and are never replaced by imputed values.
 
 ---
 
