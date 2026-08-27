@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+.env
+.DS_Store
+.ipynb_checkpoints/
+
+# Immutable source downloads stay local; retain directory documentation.
+data/raw/**/*
+!data/raw/**/.gitkeep
+!data/raw/**/README.md
+
+# Generated outputs are reproducible and should not be committed.
+artifacts/*
+!artifacts/.gitkeep
+reports/*
+!reports/.gitkeep
+!reports/figures/
+reports/figures/*
+!reports/figures/.gitkeep

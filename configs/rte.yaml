@@ -1,0 +1,20 @@
+dataset:
+  id: eco2mix-national-cons-def
+  publisher: RTE
+  source_page: https://odre.opendatasoft.com/explore/dataset/eco2mix-national-cons-def/
+  catalog_url: https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets/eco2mix-national-cons-def
+  export_url: https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets/eco2mix-national-cons-def/exports/csv
+  fields:
+    - perimetre
+    - nature
+    - date_heure
+    - consommation
+    - prevision_j1
+    - prevision_j
+
+ingestion:
+  raw_directory: data/raw/rte
+  default_start: "2016-01-01"
+  default_end_exclusive: "2025-01-01"
+  timeout_seconds: 120
+  chunk: month
