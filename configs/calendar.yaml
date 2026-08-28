@@ -1,0 +1,64 @@
+period:
+  start_local: "2016-01-01"
+  # Includes 2025-01-01 because 2024-12-31 23:00 UTC has that Paris civil date.
+  end_local_exclusive: "2025-01-02"
+  timezone: Europe/Paris
+
+ingestion:
+  raw_directory: data/raw/calendar
+  timeout_seconds: 120
+  max_attempts: 3
+  retry_backoff_seconds: 2
+
+public_holidays:
+  dataset_id: calendrier-api-gouv-fr-metropole
+  publisher: Direction interministérielle du numérique
+  source_page: https://calendrier.api.gouv.fr/
+  url_template: https://calendrier.api.gouv.fr/jours-feries/metropole/{year}.json
+  license: Licence Ouverte / Open Licence version 2.0
+
+school_holidays:
+  dataset_id: fr-en-calendrier-scolaire
+  publisher: Ministère de l'Éducation nationale
+  source_page: https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/
+  export_url: https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-calendrier-scolaire/exports/json?lang=fr&timezone=UTC
+  raw_filename: fr-en-calendrier-scolaire.json
+  license: Licence Ouverte / Open Licence version 2.0
+  zones: [Zone A, Zone B, Zone C]
+  included_populations: ["-", "Élèves"]
+
+# The current open-data export starts at school year 2017-2018 for metropolitan zones.
+# These official Ministry documents cover the earlier intervals needed by the 2016-2024
+# modelling archive. Dates below are a reviewed, version-controlled transcription of their
+# tables. A vacation starts on the displayed departure date and ends before the displayed
+# morning return date.
+archive_documents:
+  - id: calendrier-scolaire-2015-2016
+    publisher: Ministère de l'Éducation nationale
+    source_page: https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000030487062
+    url: https://cache.media.education.gouv.fr/file/Services/17/1/calendrierscolaire20152016_296171.pdf
+    filename: calendrier-scolaire-2015-2016.pdf
+  - id: calendrier-scolaire-2016-2017
+    publisher: Ministère de l'Éducation nationale
+    source_page: https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000028508429
+    url: https://www.education.gouv.fr/sites/default/files/document/H6-MEN-6-6-2014_299522.pdf-233700.pdf
+    filename: calendrier-scolaire-2016-2017.pdf
+
+archive_school_holiday_intervals:
+  - {zones: [Zone A, Zone B, Zone C], name: Vacances de Noël, start: "2015-12-19", end_exclusive: "2016-01-04", source_id: calendrier-scolaire-2015-2016}
+  - {zones: [Zone A], name: Vacances d'Hiver, start: "2016-02-13", end_exclusive: "2016-02-29", source_id: calendrier-scolaire-2015-2016}
+  - {zones: [Zone B], name: Vacances d'Hiver, start: "2016-02-06", end_exclusive: "2016-02-22", source_id: calendrier-scolaire-2015-2016}
+  - {zones: [Zone C], name: Vacances d'Hiver, start: "2016-02-20", end_exclusive: "2016-03-07", source_id: calendrier-scolaire-2015-2016}
+  - {zones: [Zone A], name: Vacances de Printemps, start: "2016-04-16", end_exclusive: "2016-05-02", source_id: calendrier-scolaire-2015-2016}
+  - {zones: [Zone B], name: Vacances de Printemps, start: "2016-04-09", end_exclusive: "2016-04-25", source_id: calendrier-scolaire-2015-2016}
+  - {zones: [Zone C], name: Vacances de Printemps, start: "2016-04-23", end_exclusive: "2016-05-09", source_id: calendrier-scolaire-2015-2016}
+  - {zones: [Zone A, Zone B, Zone C], name: Vacances d'Été, start: "2016-07-02", end_exclusive: "2016-09-01", source_id: calendrier-scolaire-2015-2016}
+  - {zones: [Zone A, Zone B, Zone C], name: Vacances de la Toussaint, start: "2016-10-19", end_exclusive: "2016-11-03", source_id: calendrier-scolaire-2016-2017}
+  - {zones: [Zone A, Zone B, Zone C], name: Vacances de Noël, start: "2016-12-17", end_exclusive: "2017-01-03", source_id: calendrier-scolaire-2016-2017}
+  - {zones: [Zone A], name: Vacances d'Hiver, start: "2017-02-18", end_exclusive: "2017-03-06", source_id: calendrier-scolaire-2016-2017}
+  - {zones: [Zone B], name: Vacances d'Hiver, start: "2017-02-11", end_exclusive: "2017-02-27", source_id: calendrier-scolaire-2016-2017}
+  - {zones: [Zone C], name: Vacances d'Hiver, start: "2017-02-04", end_exclusive: "2017-02-20", source_id: calendrier-scolaire-2016-2017}
+  - {zones: [Zone A], name: Vacances de Printemps, start: "2017-04-22", end_exclusive: "2017-05-09", source_id: calendrier-scolaire-2016-2017}
+  - {zones: [Zone B], name: Vacances de Printemps, start: "2017-04-15", end_exclusive: "2017-05-02", source_id: calendrier-scolaire-2016-2017}
+  - {zones: [Zone C], name: Vacances de Printemps, start: "2017-04-08", end_exclusive: "2017-04-24", source_id: calendrier-scolaire-2016-2017}
+  - {zones: [Zone A, Zone B, Zone C], name: Vacances d'Été, start: "2017-07-06", end_exclusive: "2017-09-04", source_id: calendrier-scolaire-2016-2017}

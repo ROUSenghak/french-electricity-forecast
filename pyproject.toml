@@ -22,10 +22,17 @@ postgres = [
 ]
 
 [project.scripts]
+powercast-calendar = "powercast.data.calendar:main"
+powercast-meteo = "powercast.data.meteo:main"
 powercast-rte = "powercast.data.rte:main"
 
 [dependency-groups]
 dev = [
+  "jupyterlab>=4.4,<5",
+  "matplotlib>=3.10,<4",
+  "nbclient>=0.10,<1",
+  "nbconvert>=7.16,<8",
+  "nbformat>=5.10,<6",
   "pytest>=8.3,<9",
   "pytest-cov>=6,<8",
   "ruff>=0.9,<1",
@@ -42,3 +49,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"notebooks/*.ipynb" = ["E402", "E501"]
+"scripts/build_eda_notebooks.py" = ["E501"]

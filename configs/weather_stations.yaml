@@ -1,0 +1,51 @@
+dataset:
+  id: donnees-climatologiques-de-base-horaires
+  publisher: Météo-France
+  source_page: https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires
+  api_url: https://www.data.gouv.fr/api/1/datasets/donnees-climatologiques-de-base-horaires/
+  license: Licence Ouverte / Open Licence version 2.0
+
+ingestion:
+  raw_directory: data/raw/meteo
+  default_start_utc: "2016-01-01T00:00:00Z"
+  default_end_utc: "2025-01-01T00:00:00Z"
+  timeout_seconds: 300
+  max_attempts: 3
+  retry_backoff_seconds: 2
+
+# Eight official long-running stations distributed across continental France. The selected
+# set has at least 99.9455% temperature coverage per station over 2016-2024; exact evidence
+# is regenerated in reports/meteo_data_quality.json.
+stations:
+  - station_id: "29075001"
+    expected_name: BREST-GUIPAVAS
+    department: "29"
+    geographic_role: northwest Atlantic
+  - station_id: "59343001"
+    expected_name: LILLE-LESQUIN
+    department: "59"
+    geographic_role: north
+  - station_id: "75114001"
+    expected_name: PARIS-MONTSOURIS
+    department: "75"
+    geographic_role: north-central urban
+  - station_id: "67124001"
+    expected_name: STRASBOURG-ENTZHEIM
+    department: "67"
+    geographic_role: northeast continental
+  - station_id: "33281001"
+    expected_name: BORDEAUX-MERIGNAC
+    department: "33"
+    geographic_role: southwest Atlantic
+  - station_id: "31069001"
+    expected_name: TOULOUSE-BLAGNAC
+    department: "31"
+    geographic_role: southwest inland
+  - station_id: "69029001"
+    expected_name: LYON-BRON
+    department: "69"
+    geographic_role: east-central
+  - station_id: "13054001"
+    expected_name: MARIGNANE
+    department: "13"
+    geographic_role: southeast Mediterranean

@@ -259,7 +259,22 @@ Selected stations will be documented in:
 configs/weather_stations.yaml
 ```
 
+The v1.0 set contains Brest-Guipavas, Lille-Lesquin, Paris-Montsouris,
+Strasbourg-Entzheim, Bordeaux-Mérignac, Toulouse-Blagnac, Lyon-Bron, and Marignane. Each
+station has at least 99% valid hourly-temperature coverage over 2016–2024. Selection and
+coverage are regenerated from the official hourly archive rather than assumed from station
+name or location.
+
 The initial national weather aggregation will use the median station temperature at every timestamp.
+
+Météo-France temperature quality codes remain attached to station observations. Values marked
+`2` (doubtful and under verification) are retained for audit but excluded from the national
+median. Missing values remain explicit and are not imputed during ingestion.
+
+The historical climatology archive supplies observation timestamps but not the historical
+publication timestamp of each value. Therefore `ts_utc` must not be treated as
+`available_timestamp`; the operational feature pipeline must later define and test a
+conservative weather-availability lag.
 
 Optional later improvement:
 
@@ -278,6 +293,10 @@ Create features describing:
 * whether the target date is a public holiday;
 * holiday name where available.
 
+The v1.0 source is the government `calendrier.api.gouv.fr` metropolitan endpoint. One
+checksum-preserved JSON response is retained per local calendar year. The canonical table
+stores the official label without translating or inferring it.
+
 ---
 
 ## 7.4 School holidays
@@ -289,6 +308,17 @@ Create indicators for:
 * Zone A;
 * Zone B;
 * Zone C.
+
+School-calendar source timestamps are offset-aware instants. Each must convert to midnight
+in `Europe/Paris`; the resulting local start date is inclusive and the morning return date
+is exclusive. Rows applying universally (`population = '-'`) and to pupils
+(`population = 'Élèves'`) define the indicators. Teacher-only intervals do not.
+
+The current Ministry open-data export begins at school year 2017-2018 for metropolitan
+Zones A/B/C. Earlier required intervals are version-controlled transcriptions from official
+Ministry/Journal Officiel calendars, whose source PDFs and checksums remain in the immutable
+raw archive. The canonical source represents scheduled vacations and bridge days, not
+unplanned closures.
 
 ---
 
@@ -361,6 +391,18 @@ Actual timestamps should use PostgreSQL `TIMESTAMPTZ`.
 `load_hourly` stores `ts_utc`, nullable `load_mw`, `observation_count`,
 `target_quality_status`, and `created_at`. Its primary key is `ts_utc`; missing targets are
 retained as rows with a null load and are never replaced by imputed values.
+
+`weather_station` stores the selected official station identity and location.
+`weather_hourly` preserves the complete station-by-UTC-hour grid, nullable temperature,
+Météo-France temperature quality code, and source-file provenance.
+`weather_fr_hourly` stores the unweighted non-doubtful station median together with reported,
+usable, and doubtful station counts. Weather tables do not contain imputed values.
+
+`calendar_day` stores one row per French civil date with the official public-holiday name and
+Zone A/B/C school-holiday indicators. Its primary key is `date_local DATE`. This is a civil
+label rather than an actual timestamp: hourly features convert `ts_utc` to `Europe/Paris`,
+take the local date, and then join. Coverage extends through local 2025-01-01 because
+2024-12-31 23:00 UTC maps to that date.
 
 ---
 

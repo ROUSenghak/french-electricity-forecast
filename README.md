@@ -75,6 +75,71 @@ uv sync --extra postgres
 uv run powercast-rte load-postgres
 ```
 
+## Météo-France ingestion
+
+Historical weather uses [Météo-France's open, climatologically controlled hourly
+archive](https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires).
+Metropolitan timestamps are supplied in UTC. The downloader discovers department-period
+resources through the official data.gouv dataset API, stores the gzip files immutably under
+`data/raw/meteo/`, and writes a SHA-256 metadata sidecar for every resource.
+
+Eight geographically distributed stations are fixed in `configs/weather_stations.yaml` after
+full 2016–2024 coverage profiling. Download and build with:
+
+```bash
+uv run --no-editable powercast-meteo download
+uv run --no-editable powercast-meteo build
+```
+
+The canonical station grid preserves missing temperature observations and their Météo-France
+quality codes. The national series is the unweighted hourly median of non-doubtful station
+temperatures, accompanied by station counts; no weather value is imputed. The climatology
+archive does not expose historical publication timestamps, so later operational features must
+apply an explicit availability assumption and must not treat observation time as proof of
+availability at the forecast origin.
+
+After setting `POWERCAST_DATABASE_URL`, load the three canonical weather tables with:
+
+```bash
+uv sync --extra postgres
+uv run --no-editable powercast-meteo load-postgres
+```
+
+## French calendar ingestion
+
+Calendar labels come from the government's official metropolitan
+[public-holiday API](https://calendrier.api.gouv.fr/) and the Ministry of Education's
+[school-calendar dataset](https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/).
+The current school open-data export starts at 2017–2018 for Zones A/B/C, so the required
+2015–2016 and 2016–2017 intervals are reviewed transcriptions of the official archived
+Ministry calendars listed in `configs/calendar.yaml`; those PDFs are downloaded and
+checksum-preserved with the machine-readable sources.
+
+Download and build the calendar with:
+
+```bash
+uv run --no-editable --refresh-package powercast powercast-calendar download
+uv run --no-editable --refresh-package powercast powercast-calendar build
+```
+
+`calendar_day.date_local` is a French civil `DATE`, not an instant. School interval UTC
+timestamps must convert exactly to midnight in `Europe/Paris`; the local departure date is
+included and the morning return date is excluded. Universal (`-`) and pupil (`Élèves`)
+records are used, while teacher-only summer intervals are excluded. The table covers 3,289
+local dates through 2025-01-01 because the final RTE hour, 2024-12-31 23:00 UTC, has local
+date 2025-01-01. Later features must convert each target timestamp from UTC to
+`Europe/Paris` before joining on `date_local`.
+
+This source describes scheduled school vacations and bridge days. It does not represent
+unexpected closures such as pandemic closures. No calendar label is inferred or imputed.
+
+After setting `POWERCAST_DATABASE_URL`, load the canonical daily table idempotently:
+
+```bash
+uv sync --extra postgres
+uv run --no-editable powercast-calendar load-postgres
+```
+
 ## Layout
 
 ```text
