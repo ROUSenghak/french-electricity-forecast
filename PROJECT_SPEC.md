@@ -82,6 +82,10 @@ This is the timestamp at which the forecasting system is assumed to make its pre
 
 All observational information used by the operational model must have been available at or before \(o\).
 
+For v1.0, forecast origins occur once per elapsed UTC hour. A target row is keyed by
+`origin_ts_utc`, `horizon_hours`, and `target_ts_utc`, with
+`target_ts_utc = origin_ts_utc + horizon_hours`.
+
 ---
 
 ## 2.3 Forecast horizon
@@ -243,6 +247,12 @@ They must **not** be used as predictors in the main forecasting models.
 
 Otherwise the model would partly be predicting RTE consumption using RTE's own forecast.
 
+For operational load-history features, an hourly value labelled `t` is first available at
+`t + 1 hour`. The source hour uses the `:00` and `:30` measurements, while RTE's real-time
+national dataset refreshes every 15 minutes. Historical backtests use the canonical
+consolidated/definitive value as a documented proxy because exact historical real-time
+vintages are not archived by this project.
+
 ---
 
 ## 7.2 Météo-France
@@ -273,8 +283,10 @@ median. Missing values remain explicit and are not imputed during ingestion.
 
 The historical climatology archive supplies observation timestamps but not the historical
 publication timestamp of each value. Therefore `ts_utc` must not be treated as
-`available_timestamp`; the operational feature pipeline must later define and test a
-conservative weather-availability lag.
+`available_timestamp`. The v1.0 operational contract uses a conservative 48-hour lag, so an
+observation labelled `t` may enter a feature only when `t + 48 hours <= forecast_origin`.
+This is an explicit project assumption based on the daily refresh of recent bulk files, not a
+measured per-observation publication latency. Future realized weather remains prohibited.
 
 Optional later improvement:
 
@@ -422,6 +434,18 @@ build_features(
 
 The function produces one feature row per forecast horizon.
 
+The versioned prerequisite is `configs/forecast_contract.yaml`. It defines an hourly UTC
+origin cadence, elapsed horizons 1–24, a one-hour availability lag for historical load-hour
+labels, a conservative 48-hour weather-observation lag, definitive-only primary targets, and
+target-timestamp fold assignment. `powercast-feature-readiness` must pass before feature
+artifacts are built.
+
+The implemented operational specification is `configs/feature_spec_v1.yaml`, documented in
+`docs/feature_spec_v1.md` and built by `powercast-features build`. It produces the complete
+2017–2024 `(origin_ts_utc, horizon_hours)` matrix, a resolved checksummed specification,
+per-feature provenance, and a data-quality report. Predictor names are an explicit allow-list;
+targets, target quality, split labels, and availability evidence remain metadata.
+
 ---
 
 ## 10.1 Horizon features
@@ -501,6 +525,13 @@ Every observational feature should satisfy:
 ```python
 assert feature_available_ts <= origin_ts
 ```
+
+The v1 builder enforces this with row-level load, weather, and climatology cutoff timestamps and
+target-relative-lag availability masks. Full load rolling windows end at `origin_ts_utc - 1
+hour`; weather observations and windows end at or before `origin_ts_utc - 48 hours`. The
+target-relative 24-hour load lag is unavailable at horizon 24 and remains null by construction.
+No future value is substituted. Temperature climatology is frozen by target UTC year using only
+sources available at that year's earliest forecast origin.
 
 The project must explicitly guard against:
 
@@ -672,6 +703,15 @@ The final workflow is:
 A core methodological statement for the project is:
 
 > All model and hyperparameter decisions are based on rolling historical validation, while 2024 is held out until final evaluation.
+
+## 13.1 External post-benchmark case studies
+
+Analyses using observations after 2024 must remain physically and methodologically separate
+from the core benchmark. They may describe behavior under unusual conditions, but they must
+not select features, models, validation rules, or hyperparameters. Recent sources must retain
+their publication/revision status, use immutable checksum-preserved snapshots, and report the
+latest complete common period instead of implying final-data completeness. The isolated 2026
+extreme-heat notebook follows this policy under `case_study_2026` paths.
 
 ---
 

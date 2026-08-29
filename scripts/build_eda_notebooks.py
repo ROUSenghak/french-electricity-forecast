@@ -277,6 +277,21 @@ display(
     .rename_axis("temperature_quality_code")
     .to_frame("station-hours")
 )
+quality_code_meanings = pd.DataFrame(
+    [
+        {"code": 0, "official meaning": "protected; definitively validated by a climatologist"},
+        {"code": 1, "official meaning": "validated automatically or by a climatologist"},
+        {"code": 2, "official meaning": "doubtful and under verification"},
+        {"code": 9, "official meaning": "filtered; passed first-level filters/checks"},
+    ]
+).set_index("code")
+display(quality_code_meanings)
+
+quality_code_9 = weather_hourly.loc[
+    weather_hourly["temperature_quality_code"].eq(9),
+    ["station_id", "ts_utc", "temperature_c", "temperature_quality_status", "source_file"],
+].merge(weather_stations[["station_id", "station_name"]], on="station_id")
+display(quality_code_9)
 display(
     weather_national["station_count"]
     .value_counts()
@@ -316,6 +331,13 @@ plt.close(fig)
 There are 100 missing station temperatures among 631,296 station-hours. This is small and
 unevenly distributed, but at least six stations remain usable at every hour. Consequently,
 the national median has no missing hours. No station or national value is imputed.
+
+The official Météo-France field description defines code `9` as *donnée filtrée*: the value
+passed first-level filters/checks. The single occurrence is a reported `16.4 °C` at
+Strasbourg-Entzheim on `2021-06-24 06:00 UTC`; it is not one of the missing records. The
+canonical parser preserves it as `filtered`, and the national median includes it because only
+code `2` observations are classified as doubtful and excluded. Source documentation:
+`H_descriptif_champs.csv` in the official hourly climatology dataset.
 """
         ),
         markdown(
@@ -617,10 +639,10 @@ The UTC split is authoritative even though the final UTC hour has local civil da
         ),
         markdown(
             """
-### 2. Weather-station holdout audit
+### 2. Pre-2024 validation of the frozen weather-station set
 
-**Question.** Would the current eight stations still satisfy the documented quality rule
-without using 2024 coverage?
+**Question.** Do the eight frozen stations independently satisfy the documented coverage and
+quality rule without using 2024?
 
 Selection must depend on geography, continuity, coverage, and source quality—not electricity
 demand.
@@ -660,13 +682,14 @@ station_holdout_audit.sort_values("coverage_percent")
         ),
         markdown(
             """
-**Answer: yes, under the documented fixed-set rule.** All eight geographically distinct
-stations exceed 99.95% coverage over 2016–2023, have continuous period presence, and retain
-their intended geographic roles. Therefore 2024 did not change any station’s eligibility and
-the current set can be frozen before examining holdout-period performance.
+**Answer: all eight pass independently.** Each geographically distinct frozen station exceeds
+99.95% coverage over 2016–2023, has continuous period presence, and retains its intended
+geographic role. Thus the set does not rely on 2024 coverage to satisfy the documented rule.
 
-This audit does not re-rank every unselected French station; it establishes that all eight
-preselected candidates satisfy the pre-holdout acceptance criteria without using demand.
+This is not proof that these exact eight stations would be selected by re-ranking the full
+universe of French candidates: that universe is not re-evaluated here. The demonstrated claim
+is narrower and reproducible—all eight frozen stations satisfy the acceptance criteria using
+pre-2024 data, without consulting electricity demand.
 """
         ),
         markdown("## Results"),
@@ -1004,6 +1027,11 @@ holiday_summary = holiday_rows.groupby("public_holiday_name").agg(
 ).sort_values("mean_comparable_deviation_mw")
 print(f"Public-holiday dates: {holiday_rows['date_local'].nunique()}")
 print(f"Mean comparable deviation: {holiday_rows['public_holiday_residual_mw'].mean():,.0f} MW")
+new_year_dates = holiday_rows.loc[
+    holiday_rows["public_holiday_name"].eq("1er janvier"), "date_local"
+].value_counts().sort_index()
+print("New Year local-date hour counts:")
+display(new_year_dates.rename("UTC hours in development frame").to_frame())
 holiday_summary.round(1)
 """
         ),
@@ -1014,6 +1042,12 @@ about 6.7 GW below the coarse matched non-holiday profile. Christmas, New Year, 
 Toussaint show particularly large descriptive deviations. Holiday labels have small samples
 (typically seven dates), and school holidays or unusual events can still confound them.
 
+The New Year table contains eight local dates even though the UTC development interval spans
+seven complete calendar years. This is correct boundary behaviour: `2023-12-31 23:00 UTC` is
+`2024-01-01 00:00 Europe/Paris`, so one final development-period UTC hour receives the 2024
+local holiday label. No `ts_utc >= 2024-01-01 00:00 UTC` enters the analysis; the extra civil
+date is not use of the 2024 forecasting holdout.
+
 **Possible modelling implication.** Public-holiday indicators and perhaps holiday identity
 are candidates for temporal validation; the analysis does not establish a causal effect.
 """
@@ -1023,16 +1057,42 @@ are candidates for temporal validation; the analysis does not establish a causal
 ### Question 6 — Do school holidays matter descriptively?
 
 **Why do we care?** School holidays may alter residential and commercial schedules, but they
-are tightly linked to season. We show raw profiles and deviations from the same non-public
-month × weekday × hour baseline used above.
+are tightly linked to season. The earlier baseline excluded public holidays but still included
+school-holiday observations in its reference population. Here the reference is cleaner:
+non-public-holiday observations with no school zone on holiday, matched by month × weekday ×
+local hour where such an unexposed cell exists.
 """
         ),
         code(
             """
-analysis["school_residual_mw"] = analysis["load_mw"] - analysis["comparable_non_holiday_mw"]
-school_profile = analysis.groupby(
-    ["school_holiday_group", "local_hour"], observed=True
-).agg(mean_load_mw=("load_mw", "mean"), mean_residual_mw=("school_residual_mw", "mean")).reset_index()
+school_reference = analysis.loc[
+    ~analysis["is_public_holiday"] & analysis["school_zone_count"].eq(0)
+]
+school_baseline = school_reference.groupby(
+    ["month", "weekday_number", "local_hour"], observed=True
+)["load_mw"].agg(
+    school_baseline_mean_mw="mean",
+    school_baseline_median_mw="median",
+)
+school_comparison = analysis.loc[~analysis["is_public_holiday"]].join(
+    school_baseline, on=["month", "weekday_number", "local_hour"]
+)
+school_comparison["baseline_supported"] = school_comparison[
+    "school_baseline_mean_mw"
+].notna()
+school_supported = school_comparison.loc[school_comparison["baseline_supported"]].copy()
+school_supported["school_residual_mw"] = (
+    school_supported["load_mw"] - school_supported["school_baseline_mean_mw"]
+)
+
+school_profile = (
+    school_supported.groupby(["school_holiday_group", "local_hour"], observed=True)
+    .agg(
+        mean_load_mw=("load_mw", "mean"),
+        mean_residual_mw=("school_residual_mw", "mean"),
+    )
+    .reset_index()
+)
 
 school_colors = {"No zones": NEUTRAL, "Some zones": PURPLE, "All zones": ORANGE}
 fig, axes = plt.subplots(1, 2, figsize=(14, 5.4), constrained_layout=True)
@@ -1042,7 +1102,7 @@ for group in ["No zones", "Some zones", "All zones"]:
     axes[1].plot(values["local_hour"], values["mean_residual_mw"], color=school_colors[group], label=group)
 axes[0].set_title("Raw profiles by school-holiday coverage")
 axes[0].set_ylabel("Mean electricity demand (MW)")
-axes[1].set_title("Deviation from coarse calendar baseline")
+axes[1].set_title("Deviation from no-school calendar baseline")
 axes[1].set_ylabel("Mean deviation (MW)")
 axes[1].axhline(0, color=INK, linewidth=1.0)
 for axis in axes:
@@ -1055,11 +1115,19 @@ save_figure(fig, "school_holiday_profiles.png", directory=FIGURE_DIRECTORY)
 plt.show()
 plt.close(fig)
 
-school_summary = analysis.groupby("school_holiday_group", observed=True).agg(
-    local_dates=("date_local", "nunique"),
-    observed_hours=("load_mw", "count"),
+school_total = school_comparison.groupby("school_holiday_group", observed=True).agg(
+    eligible_local_dates=("date_local", "nunique"),
+    eligible_hours=("load_mw", "count"),
+)
+school_summary = school_supported.groupby("school_holiday_group", observed=True).agg(
+    supported_local_dates=("date_local", "nunique"),
+    supported_hours=("load_mw", "count"),
     mean_load_mw=("load_mw", "mean"),
-    mean_comparable_deviation_mw=("school_residual_mw", "mean"),
+    mean_deviation_mw=("school_residual_mw", "mean"),
+    median_deviation_mw=("school_residual_mw", "median"),
+).join(school_total)
+school_summary["unsupported_hours"] = (
+    school_summary["eligible_hours"] - school_summary["supported_hours"]
 )
 school_summary.round(1)
 """
@@ -1067,9 +1135,16 @@ school_summary.round(1)
         markdown(
             """
 **What do we observe?** Raw means differ strongly, but much of that contrast follows the
-seasonal calendar: all-zone holidays include Christmas and summer, while staggered holidays
-occur mainly in winter and spring. After coarse month/weekday/hour adjustment, all-zone dates
-average about 1.2 GW below the baseline and some-zone dates are close to it.
+seasonal calendar. With the cleaner reference, supported some-zone observations average about
+2.1 GW below the matched no-school baseline; supported all-zone observations average about
+1.6 GW below it. This materially differs from the earlier contaminated-reference result,
+where some-zone dates were near zero and all-zone dates were about 1.2 GW lower.
+
+The strict month matching has an important support limit: August has no no-zone school-day
+reference in these years, so 5,040 all-zone August hours (210 local dates) are excluded from
+the adjusted comparison rather than assigned a fabricated baseline. The raw profile still
+shows those observations. Mean and median deviations also differ, indicating a skewed mixture
+of dates and events; neither estimate is causal.
 
 **Possible modelling implication.** Zone indicators may be worth testing, but the evidence is
 weaker and more confounded than for public holidays. Validation should decide whether zone
@@ -1267,15 +1342,37 @@ for season in ["Winter", "Summer"]:
 selected_weeks["Coldest"] = weekly_local["temperature_c"].idxmin()
 selected_weeks["Warmest"] = weekly_local["temperature_c"].idxmax()
 
+selected_week_data = {}
+for label, week_start in selected_weeks.items():
+    week_start_timestamp = pd.Timestamp(week_start)
+    week_end = week_start_timestamp + pd.Timedelta(168, unit="h")
+    selected_week_data[label] = analysis.loc[
+        analysis["ts_paris"]
+        .dt.tz_localize(None)
+        .between(week_start_timestamp, week_end, inclusive="left")
+    ]
+
+selected_values = pd.concat(selected_week_data.values(), ignore_index=True)
+load_range = selected_values["load_mw"].max() - selected_values["load_mw"].min()
+temperature_range = (
+    selected_values["temperature_c"].max() - selected_values["temperature_c"].min()
+)
+common_load_limits = (
+    selected_values["load_mw"].min() - 0.04 * load_range,
+    selected_values["load_mw"].max() + 0.04 * load_range,
+)
+common_temperature_limits = (
+    selected_values["temperature_c"].min() - 0.04 * temperature_range,
+    selected_values["temperature_c"].max() + 0.04 * temperature_range,
+)
+
 fig, axes = plt.subplots(2, 2, figsize=(14, 9), constrained_layout=True)
 for axis, (label, week_start) in zip(axes.flat, selected_weeks.items(), strict=True):
-    week_end = week_start + pd.Timedelta(days=7)
-    values = analysis.loc[
-        analysis["ts_paris"].dt.tz_localize(None).between(week_start, week_end, inclusive="left")
-    ]
+    values = selected_week_data[label]
     axis.plot(values["ts_paris"], values["load_mw"], color=BLUE, linewidth=1.6, label="Demand")
     axis.set_title(f"{label} week — {week_start:%Y-%m-%d}")
     axis.set_ylabel("Demand (MW)")
+    axis.set_ylim(common_load_limits)
     axis.xaxis.set_major_locator(mdates.DayLocator())
     axis.xaxis.set_major_formatter(mdates.DateFormatter("%a"))
     format_mw_axis(axis.yaxis)
@@ -1283,7 +1380,9 @@ for axis, (label, week_start) in zip(axes.flat, selected_weeks.items(), strict=T
     temperature_axis = axis.twinx()
     temperature_axis.plot(values["ts_paris"], values["temperature_c"], color=ORANGE, linestyle="--", linewidth=1.2, alpha=0.85)
     temperature_axis.set_ylabel("Temperature (°C)", color=ORANGE)
+    temperature_axis.set_ylim(common_temperature_limits)
     temperature_axis.grid(False)
+fig.suptitle("Representative weeks on common demand and temperature scales", fontsize=16)
 save_figure(fig, "representative_periods.png", directory=FIGURE_DIRECTORY)
 plt.show()
 plt.close(fig)
@@ -1342,10 +1441,13 @@ evidence_table = pd.DataFrame(
             "Caveat": "Small per-holiday samples; not causal; residual confounding remains",
         },
         {
-            "EDA finding": "School-holiday contrast is weaker after coarse adjustment",
-            "Evidence": "All-zone dates ≈1.2 GW below non-public calendar baseline; some-zone dates near baseline",
+            "EDA finding": "School-holiday groups differ from a clean no-school reference",
+            "Evidence": (
+                f"Supported all-zone hours average {school_summary.loc['All zones', 'mean_deviation_mw'] / 1000:.1f} GW; "
+                f"some-zone hours {school_summary.loc['Some zones', 'mean_deviation_mw'] / 1000:.1f} GW"
+            ),
             "Possible modelling implication": "Test zone indicators only if temporal validation supports them",
-            "Caveat": "School holidays are strongly seasonal and overlap public holidays",
+            "Caveat": "Not causal; strict month matching lacks an August no-school reference",
         },
         {
             "EDA finding": "Nonlinear temperature-demand association",

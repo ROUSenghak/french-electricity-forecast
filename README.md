@@ -105,6 +105,33 @@ uv sync --extra postgres
 uv run --no-editable powercast-meteo load-postgres
 ```
 
+## EDA and external 2026 heat case study
+
+The executed core notebooks use only the frozen 2016–2024 target and weather archives:
+
+- `notebooks/01_data_quality.ipynb` audits timestamp, missingness, station, and source-quality
+  evidence;
+- `notebooks/02_eda.ipynb` describes demand, temperature, and calendar relationships without
+  using 2024 to choose features or models.
+
+The exploratory 2026 extreme-heat analysis is deliberately isolated from that benchmark. Its
+configuration, immutable recent-source snapshots, derived artifacts, quality report, and
+notebook all live in separate `case_study_2026` locations. Reproduce the snapshot build and
+notebook with:
+
+```bash
+uv run powercast-case-study-2026 all
+uv run python scripts/build_2026_case_study_notebook.py
+uv run jupyter execute notebooks/03_2026_heatwave_case_study.ipynb --inplace
+```
+
+The case study combines RTE consolidated observations with the non-overlapping rolling
+real-time continuation and retains the RTE status on every hourly row. It compares complete
+UTC days only, uses the same eight-station temperature median and half-hour-to-hour target
+definition as the benchmark, and does not write to the core artifacts or PostgreSQL tables.
+It is descriptive external evidence only: it must not influence feature selection,
+hyperparameters, or the untouched 2024 final evaluation.
+
 ## French calendar ingestion
 
 Calendar labels come from the government's official metropolitan
@@ -139,6 +166,46 @@ After setting `POWERCAST_DATABASE_URL`, load the canonical daily table idempoten
 uv sync --extra postgres
 uv run --no-editable powercast-calendar load-postgres
 ```
+
+## Feature-engineering readiness
+
+The forecasting information contract is frozen in `configs/forecast_contract.yaml` and
+explained in `docs/forecast_information_contract.md`. It defines hourly UTC origins, 24
+elapsed-hour horizons, target-based temporal folds, definitive-only primary targets, and
+source-specific availability timestamps.
+
+Run the pre-feature gate with:
+
+```bash
+uv run powercast-feature-readiness
+```
+
+The operational v1 contract permits an RTE load hour only from the following UTC hour and
+applies a conservative 48-hour lag to historical Météo-France observations because the bulk
+archive has no per-observation publication timestamps. Future realized weather, target/load
+imputation, random splits, 2024-driven selection, and 2026 case-study-driven selection are
+prohibited. The readiness command validates all canonical grids, calendar coverage, warm-up
+history, folds, and these leakage controls before writing a machine-readable report.
+
+## Leakage-safe feature matrix v1
+
+The implemented feature contract is `configs/feature_spec_v1.yaml`, with full semantics in
+`docs/feature_spec_v1.md`. Build it only after the readiness gate passes:
+
+```bash
+uv run --no-editable powercast-features build
+```
+
+The output has one row per `(origin_ts_utc, horizon_hours)` for every 2017–2024 target and
+elapsed horizon 1–24. Its predictor allow-list contains target-calendar fields, strictly
+origin-available load lags/windows, conservatively delayed historical weather, and an annually
+frozen prior-source temperature climatology. Labels and quality fields remain metadata.
+
+Generated artifacts include the Parquet matrix, a resolved and checksummed JSON specification,
+a per-feature availability-provenance table, and a machine-readable quality report under
+`reports/`. Missing source values remain missing. In particular, target-relative load lag 24 is
+unavailable at horizon 24 under the one-hour load-availability rule; it is explicitly masked and
+never replaced with the origin-hour target.
 
 ## Layout
 

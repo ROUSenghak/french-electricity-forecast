@@ -1,0 +1,90 @@
+spec:
+  name: feature_spec_v1
+  version: "1.0"
+  forecast_contract: configs/forecast_contract.yaml
+  matrix_path: artifacts/features/feature_matrix_v1.parquet
+  resolved_spec_path: artifacts/features/feature_spec_v1.json
+  provenance_path: artifacts/features/feature_provenance_v1.parquet
+  quality_report_path: reports/feature_data_quality_v1.json
+
+grain:
+  primary_key:
+    - origin_ts_utc
+    - horizon_hours
+  target_relation: target_ts_utc = origin_ts_utc + horizon_hours
+
+calendar:
+  timezone: Europe/Paris
+  include_holiday_name: true
+  cyclic_hour: true
+  cyclic_day_of_year: true
+  include_utc_offset: true
+  include_dst_flag: true
+
+load_history:
+  origin_relative_lags_hours:
+    - 1
+    - 2
+    - 3
+    - 24
+    - 48
+    - 168
+    - 336
+  target_relative_lags_hours:
+    - 24
+    - 48
+    - 168
+    - 336
+  rolling_windows:
+    - hours: 3
+      statistics:
+        - mean
+    - hours: 24
+      statistics:
+        - mean
+        - std
+        - min
+        - max
+    - hours: 168
+      statistics:
+        - mean
+        - std
+  changes:
+    - name: load_change_origin_1h_vs_24h_mw
+      minuend_origin_lag_hours: 1
+      subtrahend_origin_lag_hours: 24
+  missing_policy: preserve
+  rolling_min_periods: full_window
+  rolling_standard_deviation_ddof: 1
+
+weather_history:
+  availability_lag_hours_from_contract: true
+  rolling_window_hours: 24
+  rolling_statistics:
+    - mean
+    - min
+    - max
+  change_hours: 24
+  future_realized_weather: prohibited
+  missing_policy: preserve
+
+weather_climatology:
+  enabled: true
+  statistic: mean
+  grouping:
+    - local_month_day
+    - local_hour
+  vintage: target_utc_year
+  source_cutoff_rule: earliest_origin_for_target_year_minus_weather_availability_lag
+  missing_policy: preserve
+
+eligibility:
+  primary_target_quality:
+    - definitive
+  preserve_ineligible_rows: true
+  feature_completeness_flag_requires_all_values: true
+
+experiments:
+  core_development_end_utc_exclusive: "2024-01-01T00:00:00Z"
+  final_test_end_utc_exclusive: "2025-01-01T00:00:00Z"
+  case_study_2026_included: false

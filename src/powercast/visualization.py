@@ -40,7 +40,7 @@ def set_research_style() -> None:
             "axes.labelcolor": INK,
             "axes.titlecolor": INK,
             "axes.titlesize": 15,
-            "axes.titleweight": "semibold",
+            "axes.titleweight": "bold",
             "axes.titlepad": 14,
             "axes.labelsize": 11,
             "axes.grid": True,

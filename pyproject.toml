@@ -10,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "httpx>=0.28,<1",
+  "numpy>=2.0,<3",
   "pandas>=2.2,<3",
   "pyarrow>=18,<22",
   "pydantic-settings>=2.7,<3",
@@ -23,6 +24,9 @@ postgres = [
 
 [project.scripts]
 powercast-calendar = "powercast.data.calendar:main"
+powercast-case-study-2026 = "powercast.data.case_study_2026:main"
+powercast-feature-readiness = "powercast.features.contract:main"
+powercast-features = "powercast.features.builder:main"
 powercast-meteo = "powercast.data.meteo:main"
 powercast-rte = "powercast.data.rte:main"
 
@@ -52,4 +56,5 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 "notebooks/*.ipynb" = ["E402", "E501"]
+"scripts/build_2026_case_study_notebook.py" = ["E501"]
 "scripts/build_eda_notebooks.py" = ["E501"]

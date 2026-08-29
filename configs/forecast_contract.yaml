@@ -1,0 +1,83 @@
+contract:
+  version: "1.0"
+  canonical_timezone: UTC
+  calendar_timezone: Europe/Paris
+
+forecast:
+  cadence_hours: 1
+  first_horizon_hours: 1
+  last_horizon_hours: 24
+  target_timestamp_semantics: start_of_elapsed_utc_hour
+
+periods:
+  archive_start_utc_inclusive: "2016-01-01T00:00:00Z"
+  archive_end_utc_exclusive: "2025-01-01T00:00:00Z"
+  modelling_target_start_utc_inclusive: "2017-01-01T00:00:00Z"
+  development_target_end_utc_exclusive: "2024-01-01T00:00:00Z"
+  final_test_target_end_utc_exclusive: "2025-01-01T00:00:00Z"
+
+availability:
+  load_history:
+    canonical_path: artifacts/rte/load_hourly.parquet
+    available_lag_after_hour_start_hours: 1
+    operational_source: eco2mix-national-tr
+    historical_value_vintage: consolidated_or_definitive_proxy
+    evidence: RTE real-time data refresh every 15 minutes; an hourly value uses the :00 and :30 observations
+    limitation: historical point-in-time real-time vintages are not preserved in the canonical archive
+  weather_observations:
+    canonical_path: artifacts/meteo/weather_fr_hourly.parquet
+    available_lag_after_observation_hours: 48
+    operational_future_realized_weather_allowed: false
+    evidence: recent Météo-France hourly climatology files are refreshed daily
+    limitation: no per-observation historical publication timestamp is supplied; 48 hours is a conservative project assumption
+  calendar:
+    canonical_path: artifacts/calendar/calendar_day.parquet
+    known_in_advance: true
+    join_rule: convert target UTC timestamp to Europe/Paris local date
+
+features_readiness:
+  maximum_candidate_lookback_hours: 336
+  preserve_missing_inputs: true
+  impute_target: false
+  impute_load_history: false
+
+target_policy:
+  fit_quality_statuses:
+    - definitive
+  evaluate_quality_statuses:
+    - definitive
+  missing_target_action: retain_row_and_exclude_from_fit_and_metrics
+  consolidated_target_action: retain_row_and_exclude_from_primary_benchmark
+
+validation:
+  split_key: target_ts_utc
+  preprocessing_fit_scope: training_targets_only
+  folds:
+    - name: validation_2021
+      train_start_utc_inclusive: "2017-01-01T00:00:00Z"
+      train_end_utc_exclusive: "2021-01-01T00:00:00Z"
+      validation_start_utc_inclusive: "2021-01-01T00:00:00Z"
+      validation_end_utc_exclusive: "2022-01-01T00:00:00Z"
+    - name: validation_2022
+      train_start_utc_inclusive: "2017-01-01T00:00:00Z"
+      train_end_utc_exclusive: "2022-01-01T00:00:00Z"
+      validation_start_utc_inclusive: "2022-01-01T00:00:00Z"
+      validation_end_utc_exclusive: "2023-01-01T00:00:00Z"
+    - name: validation_2023
+      train_start_utc_inclusive: "2017-01-01T00:00:00Z"
+      train_end_utc_exclusive: "2023-01-01T00:00:00Z"
+      validation_start_utc_inclusive: "2023-01-01T00:00:00Z"
+      validation_end_utc_exclusive: "2024-01-01T00:00:00Z"
+    - name: final_2024
+      train_start_utc_inclusive: "2017-01-01T00:00:00Z"
+      train_end_utc_exclusive: "2024-01-01T00:00:00Z"
+      validation_start_utc_inclusive: "2024-01-01T00:00:00Z"
+      validation_end_utc_exclusive: "2025-01-01T00:00:00Z"
+
+external_case_studies:
+  case_study_2026_allowed_for_feature_or_model_selection: false
+
+official_sources:
+  rte_real_time: https://odre.opendatasoft.com/explore/dataset/eco2mix-national-tr/
+  rte_consolidated: https://odre.opendatasoft.com/explore/dataset/eco2mix-national-cons-def/
+  meteo_hourly: https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires

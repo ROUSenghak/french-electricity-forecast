@@ -1,0 +1,38 @@
+case_study:
+  id: france-extreme-heat-2026
+  start_utc_inclusive: "2026-05-01T00:00:00Z"
+  requested_end_utc_exclusive: "2026-08-29T00:00:00Z"
+  source_inspection_end_utc_exclusive: "2026-08-30T00:00:00Z"
+  raw_directory: data/raw/case_study_2026
+  artifact_directory: artifacts/case_study_2026
+  quality_report: reports/case_study_2026_data_quality.json
+
+rte:
+  publisher: RTE / Open Data Réseaux Énergies
+  real_time:
+    dataset_id: eco2mix-national-tr
+    source_page: https://odre.opendatasoft.com/explore/dataset/eco2mix-national-tr/
+    export_url: https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets/eco2mix-national-tr/exports/csv
+    source_status: real-time, subject to later consolidation and finalization
+  consolidated:
+    dataset_id: eco2mix-national-cons-def
+    source_page: https://odre.opendatasoft.com/explore/dataset/eco2mix-national-cons-def/
+    export_url: https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets/eco2mix-national-cons-def/exports/csv
+    source_status: consolidated, subject to later finalization
+
+meteo:
+  station_config: configs/weather_stations.yaml
+  source_status: climatological observations with source quality codes
+
+official_heatwaves:
+  source: https://education.meteofrance.fr/changement-climatique/changement-climatique-quel-impact-sur-les-vagues-de-chaleur
+  periods:
+    - name: June 2026 heatwave
+      start_local_date: "2026-06-17"
+      end_local_date_inclusive: "2026-06-30"
+    - name: July 2026 heatwave
+      start_local_date: "2026-07-04"
+      end_local_date_inclusive: "2026-07-19"
+    - name: Late-summer 2026 heatwave
+      start_local_date: "2026-07-28"
+      end_local_date_inclusive: "2026-08-19"
