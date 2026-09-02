@@ -1,0 +1,67 @@
+dataset:
+  id: donnees-climatologiques-de-base-horaires
+  publisher: Météo-France
+  source_page: https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires
+  api_url: https://www.data.gouv.fr/api/1/datasets/donnees-climatologiques-de-base-horaires/
+  license: Licence Ouverte / Open Licence version 2.0
+
+ingestion:
+  raw_directory: data/raw/meteo
+  default_start_utc: "2016-01-01T00:00:00Z"
+  default_end_utc: "2025-01-01T00:00:00Z"
+  timeout_seconds: 300
+  max_attempts: 3
+  retry_backoff_seconds: 2
+
+# Separate regional EDA station set. It preserves the original eight-station national
+# configuration unchanged and adds one validated proxy station for each uncovered RTE region.
+# Every selected station exceeds 99% temperature coverage over 2016-2024.
+stations:
+  - station_id: "75114001"
+    expected_name: PARIS-MONTSOURIS
+    department: "75"
+    geographic_role: Île-de-France
+  - station_id: "45055001"
+    expected_name: ORLEANS
+    department: "45"
+    geographic_role: Centre-Val de Loire
+  - station_id: "21473001"
+    expected_name: DIJON-LONGVIC
+    department: "21"
+    geographic_role: Bourgogne-Franche-Comté
+  - station_id: "14137001"
+    expected_name: CAEN-CARPIQUET
+    department: "14"
+    geographic_role: Normandie
+  - station_id: "59343001"
+    expected_name: LILLE-LESQUIN
+    department: "59"
+    geographic_role: Hauts-de-France
+  - station_id: "67124001"
+    expected_name: STRASBOURG-ENTZHEIM
+    department: "67"
+    geographic_role: Grand Est
+  - station_id: "44020001"
+    expected_name: NANTES-BOUGUENAIS
+    department: "44"
+    geographic_role: Pays de la Loire
+  - station_id: "29075001"
+    expected_name: BREST-GUIPAVAS
+    department: "29"
+    geographic_role: Bretagne
+  - station_id: "33281001"
+    expected_name: BORDEAUX-MERIGNAC
+    department: "33"
+    geographic_role: Nouvelle-Aquitaine
+  - station_id: "31069001"
+    expected_name: TOULOUSE-BLAGNAC
+    department: "31"
+    geographic_role: Occitanie
+  - station_id: "69029001"
+    expected_name: LYON-BRON
+    department: "69"
+    geographic_role: Auvergne-Rhône-Alpes
+  - station_id: "13054001"
+    expected_name: MARIGNANE
+    department: "13"
+    geographic_role: Provence-Alpes-Côte d'Azur

@@ -14,6 +14,9 @@ venv/
 
 # Immutable source downloads stay local; retain directory documentation.
 data/raw/**/*
+!data/raw/geography/
+!data/raw/population/
+!data/raw/rte_regional/
 !data/raw/**/.gitkeep
 !data/raw/**/README.md
 
