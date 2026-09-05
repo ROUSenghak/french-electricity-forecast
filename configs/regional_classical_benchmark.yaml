@@ -1,0 +1,30 @@
+experiment:
+  name: regional_classical_benchmark_v1
+  status: development_only
+  source_config: configs/regional_forecast_experiment.yaml
+  output_directory: reports/regional_classical_benchmark
+  protected_2024_opened: false
+  # No new tuning: alpha=100 was selected in notebook 04 on development data.
+  ridge_alpha: 100.0
+  fitting_policy: fixed_parameters_per_fold
+  load_availability_hours: 1
+  horizons: 24
+  classical_workers: 3
+
+# Fixed diagnostic candidates, not a claim of optimized ARIMA-family performance.
+classical_models:
+  arima_210:
+    order: [2, 1, 0]
+    seasonal_order: [0, 0, 0, 0]
+    trend: n
+  sarima_100_100_24:
+    order: [1, 0, 0]
+    seasonal_order: [1, 0, 0, 24]
+    trend: c
+  maxiter: 100
+
+pilot:
+  regions: ["11", "24", "93"]
+  validation_days: 7
+  fold: validation_2021
+

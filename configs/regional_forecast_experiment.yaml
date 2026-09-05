@@ -1,0 +1,127 @@
+experiment:
+  name: regional_forecast_development_v1
+  version: "1.1"
+  status: development_only
+  purpose: compare leakage-safe regional forecasting baselines without changing the national production pipeline
+
+forecast:
+  target: mean regional electricity demand in MW
+  target_grain: region_code and target_ts_utc
+  origin_cadence_hours: 1
+  first_horizon_hours: 1
+  last_horizon_hours: 24
+  target_relation: target_ts_utc = origin_ts_utc + horizon_hours
+  canonical_timezone: UTC
+  calendar_timezone: Europe/Paris
+
+periods:
+  modelling_target_start_utc_inclusive: "2017-01-01T00:00:00Z"
+  development_target_end_utc_exclusive: "2024-01-01T00:00:00Z"
+  protected_2024_opened: false
+
+availability:
+  regional_load_history:
+    available_lag_after_hour_start_hours: 1
+    historical_value_vintage: definitive_proxy
+    imputation_allowed: false
+  regional_weather_observations:
+    station_config: configs/regional_weather_stations.yaml
+    canonical_path: artifacts/meteo_regional/weather_hourly.parquet
+    available_lag_after_observation_hours: 48
+    future_realized_weather_allowed: false
+    interpretation: one station is a regional proxy, not a spatial average
+  calendar:
+    canonical_path: artifacts/calendar/calendar_day.parquet
+    known_in_advance: true
+  population:
+    predictor_allowed: false
+    reason: historical publication vintages are not available
+    reporting_normalizer_allowed: true
+
+regions:
+  station_by_region:
+    "11": "75114001"
+    "24": "45055001"
+    "27": "21473001"
+    "28": "14137001"
+    "32": "59343001"
+    "44": "67124001"
+    "52": "44020001"
+    "53": "29075001"
+    "75": "33281001"
+    "76": "31069001"
+    "84": "69029001"
+    "93": "13054001"
+  school_zone_by_region:
+    "11": C
+    "24": B
+    "27": A
+    "28": B
+    "32": B
+    "44": B
+    "52": B
+    "53": B
+    "75": A
+    "76": C
+    "84": A
+    "93": B
+
+validation:
+  split_key: target_ts_utc
+  preprocessing_fit_scope: training_targets_only
+  folds:
+    - name: validation_2021
+      train_start_utc_inclusive: "2017-01-01T00:00:00Z"
+      train_end_utc_exclusive: "2021-01-01T00:00:00Z"
+      validation_start_utc_inclusive: "2021-01-01T00:00:00Z"
+      validation_end_utc_exclusive: "2022-01-01T00:00:00Z"
+    - name: validation_2022
+      train_start_utc_inclusive: "2017-01-01T00:00:00Z"
+      train_end_utc_exclusive: "2022-01-01T00:00:00Z"
+      validation_start_utc_inclusive: "2022-01-01T00:00:00Z"
+      validation_end_utc_exclusive: "2023-01-01T00:00:00Z"
+    - name: validation_2023
+      train_start_utc_inclusive: "2017-01-01T00:00:00Z"
+      train_end_utc_exclusive: "2023-01-01T00:00:00Z"
+      validation_start_utc_inclusive: "2023-01-01T00:00:00Z"
+      validation_end_utc_exclusive: "2024-01-01T00:00:00Z"
+
+models:
+  candidates:
+    - weekly_naive
+    - pooled_ridge_calendar_load
+    - pooled_ridge_calendar_load_lagged_weather
+  reference_ridge_alpha: 10.0
+  ridge_alpha_grid:
+    - 0.000001
+    - 0.00001
+    - 0.0001
+    - 0.001
+    - 0.01
+    - 0.1
+    - 1.0
+    - 10.0
+    - 100.0
+    - 1000.0
+    - 10000.0
+    - 100000.0
+    - 1000000.0
+    - 10000000.0
+    - 100000000.0
+    - 1000000000.0
+
+metrics:
+  - MAE_MW
+  - RMSE_MW
+  - WAPE_percent
+  - bias_MW
+  - regional_MAE_watts_per_resident
+  - macro_region_WAPE_percent
+
+selection:
+  primary_metric: WAPE_percent
+  require_common_evaluation_rows: true
+  ridge_alpha_tie_tolerance_percentage_points: 0.01
+  ridge_alpha_policy: one_global_alpha_per_ridge_variant
+  use_2024_for_selection: false
+  use_2026_case_study_for_selection: false

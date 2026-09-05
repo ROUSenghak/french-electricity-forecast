@@ -207,6 +207,69 @@ a per-feature availability-provenance table, and a machine-readable quality repo
 unavailable at horizon 24 under the one-hour load-availability rule; it is explicitly masked and
 never replaced with the origin-hour target.
 
+## Regional classical-model comparison
+
+The development runner compares weekly naive, both existing pooled Ridge variants,
+per-region Ridge, ARIMA(2,1,0), and daily SARIMA(1,0,0)(1,0,0,24). It reuses notebook 04's
+regional inputs and features while enforcing a fitting-label cutoff before the earliest
+validation origin. Classical parameters remain fixed within each fold; causal states update
+as load becomes available. The 2024 regional source is never opened.
+
+```bash
+uv run powercast-regional-benchmark --pilot
+uv run powercast-regional-benchmark
+uv run python scripts/run_regional_parameter_study.py
+uv run python scripts/build_classical_benchmark_notebook.py
+uv run jupyter nbconvert --execute --to notebook --inplace notebooks/05_classical_model_comparison.ipynb
+```
+
+See [the benchmark specification](docs/regional_classical_benchmark.md) for fixed model
+orders, fold-boundary handling, coverage/failure reporting, and reproduction details.
+Results are separate from notebook 04 under `reports/regional_classical_benchmark/`.
+Existing output directories must be archived or a new configured directory chosen before reruns.
+
+Notebook 05 also provides observed-versus-forecast panels, regional and horizon comparisons,
+paired weekly error distributions, and parameter-sensitivity plots, exported as PNG and PDF.
+The separate bounded parameter study runs before executing the extended notebook.
+It uses the corrected cutoff, validates only on 2021–2023, and keeps the full
+benchmark's parameters unchanged. See the specification for its region/horizon scope.
+
+## Improved SARIMA and combined forecasts
+
+Notebook 06 expands the improved SARIMA to all 12 regions and 24 horizons, and evaluates
+fixed rules using SARIMA at horizons 1–4 and regional Ridge at 5–24. It reuses the original
+forecast columns and nine audited fits, then fits the remaining region/year combinations.
+The experiment checkpoints progress and leaves the original benchmark unchanged.
+
+```bash
+uv run python -m powercast.evaluation.combined
+uv run python scripts/build_combined_forecast_notebook.py
+uv run jupyter nbconvert --execute --to notebook --inplace notebooks/06_improved_sarima_and_combined_forecasts.ipynb
+```
+
+See [the combined-forecast experiment](docs/regional_combined_forecast.md) for provenance,
+resume commands, visual diagnostics, and the development-selection caveat.
+
+## Saved regional Ridge and weather ablation
+
+The first replay bundle packages Île-de-France's 24 horizon-specific Ridge pipelines,
+including fitted scaling and encoding. A separate process can load the bundle and reproduce
+the existing benchmark from a small context containing historical demand and target calendar.
+The regional weather experiment compares two new candidates on identical training and
+evaluation rows, keeping alpha 100 and the original 48-hour weather delay.
+
+```bash
+uv run python -m powercast.models.regional_ridge --region 11 --fold validation_2023 --output artifacts/regional_ridge/ile_de_france_2023
+uv run python -m powercast.serving.regional_ridge --bundle artifacts/regional_ridge/ile_de_france_2023 --context artifacts/regional_ridge/ile_de_france_2023/example_context.parquet --origin 2023-01-10T00:00:00Z --output reports/regional_ridge_replay/my_predictions.csv
+uv run python -m powercast.evaluation.regional_weather
+uv run python scripts/plot_regional_weather_comparison.py
+```
+
+Existing bundles and experiment directories are not overwritten. Choose new output paths
+for reruns. See [the learning guide](docs/regional_ridge_replay.md) for serialization,
+inference, controlled comparisons, commands, exercises, and current replay limitations.
+Generated weather findings and PNG/PDF plots live in `reports/regional_weather_comparison/`.
+
 ## Layout
 
 ```text

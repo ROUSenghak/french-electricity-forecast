@@ -1,0 +1,7 @@
+status: development_only
+source_config: configs/regional_forecast_experiment.yaml
+baseline_directory: reports/regional_classical_benchmark/full
+output_directory: reports/regional_weather_comparison
+alpha: 100.0
+common_training: true
+weather_availability_hours: 48

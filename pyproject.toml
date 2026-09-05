@@ -29,6 +29,7 @@ powercast-feature-readiness = "powercast.features.contract:main"
 powercast-features = "powercast.features.builder:main"
 powercast-meteo = "powercast.data.meteo:main"
 powercast-rte = "powercast.data.rte:main"
+powercast-regional-benchmark = "powercast.evaluation.regional:main"
 
 [dependency-groups]
 dev = [
@@ -42,6 +43,8 @@ dev = [
   "pytest>=8.3,<9",
   "pytest-cov>=6,<8",
   "ruff>=0.9,<1",
+  "scikit-learn>=1.5,<2",
+  "statsmodels>=0.14.6,<0.16",
 ]
 
 [tool.pytest.ini_options]

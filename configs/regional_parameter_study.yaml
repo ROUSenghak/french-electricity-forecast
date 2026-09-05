@@ -1,0 +1,29 @@
+# Bounded development sensitivity study, not a replacement for the full benchmark.
+source_config: configs/regional_forecast_experiment.yaml
+output_directory: reports/regional_classical_benchmark/parameter_study
+horizons: [1, 4, 12, 24]
+ridge_alphas: [0.1, 1, 10, 100, 1000, 10000, 100000]
+classical_regions: ["11", "24", "93"]
+workers: 3
+maxiter: 100
+classical_models:
+  arima_110:
+    order: [1, 1, 0]
+    seasonal_order: [0, 0, 0, 0]
+    trend: n
+  arima_210:
+    order: [2, 1, 0]
+    seasonal_order: [0, 0, 0, 0]
+    trend: n
+  arima_111:
+    order: [1, 1, 1]
+    seasonal_order: [0, 0, 0, 0]
+    trend: n
+  sarima_100_100_24:
+    order: [1, 0, 0]
+    seasonal_order: [1, 0, 0, 24]
+    trend: c
+  sarima_200_100_24:
+    order: [2, 0, 0]
+    seasonal_order: [1, 0, 0, 24]
+    trend: c
