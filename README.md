@@ -270,6 +270,20 @@ for reruns. See [the learning guide](docs/regional_ridge_replay.md) for serializ
 inference, controlled comparisons, commands, exercises, and current replay limitations.
 Generated weather findings and PNG/PDF plots live in `reports/regional_weather_comparison/`.
 
+## Electricity consumption control tower
+
+Run the local historical replay platform with the existing Île-de-France Ridge bundle:
+
+```bash
+uv sync --locked --extra platform
+uv run --extra platform python scripts/run_control_tower.py
+```
+
+Open <http://127.0.0.1:8501> for the forecast explorer, accuracy charts, saved runs and
+service status. This baseline uses real 2023 development data and is explicitly historical
+replay. See [the control-tower learning guide](docs/control_tower.md) for first-time artifact
+preparation, API examples, Docker Compose, verification, and exercises.
+
 ## Layout
 
 ```text

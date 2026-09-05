@@ -1,0 +1,31 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      POWERCAST_BUNDLE: /app/bundle
+      POWERCAST_REPLAY: /app/replay
+      POWERCAST_RUN_DB: /app/runtime/runs.sqlite3
+    volumes:
+      - ./artifacts/regional_ridge/ile_de_france_2023:/app/bundle:ro
+      - ./artifacts/control_tower/replay:/app/replay:ro
+      - runs:/app/runtime
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  dashboard:
+    build: .
+    command: ["streamlit", "run", "src/powercast/dashboard/app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--browser.gatherUsageStats=false"]
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      POWERCAST_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  runs:

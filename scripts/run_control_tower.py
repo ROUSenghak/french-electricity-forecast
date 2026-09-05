@@ -1,0 +1,94 @@
+"""Start the local API and dashboard together; Ctrl+C stops both children."""
+
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    children = []
+    try:
+        # Refuse to silently connect the dashboard to an unrelated existing process.
+        import socket
+
+        for port in (8000, 8501):
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", port))
+        children.append(
+            subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "uvicorn",
+                    "powercast.api.app:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "8000",
+                ],
+                cwd=root,
+            )
+        )
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if children[0].poll() is not None:
+                raise RuntimeError("API process exited; inspect the log above")
+            try:
+                response = httpx.get("http://127.0.0.1:8000/health/ready", timeout=1)
+                if response.status_code == 200:
+                    break
+            except httpx.RequestError:
+                pass
+            time.sleep(0.25)
+        else:
+            raise RuntimeError(
+                "API not ready. Follow docs/control_tower.md "
+                "to prepare the bundle and replay snapshot."
+            )
+        children.append(
+            subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "streamlit",
+                    "run",
+                    "src/powercast/dashboard/app.py",
+                    "--server.address",
+                    "127.0.0.1",
+                    "--server.port",
+                    "8501",
+                    "--server.headless",
+                    "true",
+                ],
+                cwd=root,
+                env={**os.environ, "POWERCAST_API_URL": "http://127.0.0.1:8000"},
+            )
+        )
+        print(
+            "Control tower: http://127.0.0.1:8501 · API docs: http://127.0.0.1:8000/docs",
+            flush=True,
+        )
+        while all(child.poll() is None for child in children):
+            time.sleep(0.5)
+        raise RuntimeError("A service exited; stopping the other service")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for child in children:
+            if child.poll() is None:
+                child.terminate()
+        for child in children:
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+
+
+if __name__ == "__main__":
+    main()
