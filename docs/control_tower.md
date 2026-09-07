@@ -1,5 +1,10 @@
 # Electricity consumption control tower — baseline
 
+The linked [regional experiment explorer](regional_explorer.md) adds a France map,
+forecast/observation series, target-hour slider and error grid for the existing 12-region
+benchmark. It is a historical evidence workspace; the serving pipeline below continues
+to generate and save Île-de-France forecasts.
+
 This is a local, working historical replay platform for Île-de-France. It connects the
 existing regional Ridge bundle to a FastAPI service, a persistent run store, and a Streamlit
 dashboard. It does not retrain the model during a request. It does not forecast live demand.
@@ -174,6 +179,7 @@ guarantee that a later transaction will commit, so every forecast also handles s
 | `POWERCAST_BUNDLE` | `artifacts/regional_ridge/ile_de_france_2023` |
 | `POWERCAST_REPLAY` | `artifacts/control_tower/replay` |
 | `POWERCAST_RUN_DB` | `artifacts/control_tower/runs.sqlite3` |
+| `POWERCAST_EXPERIMENTS` (optional workspace) | `artifacts/control_tower/experiments` |
 | `POWERCAST_API_URL` (dashboard only) | `http://127.0.0.1:8000` |
 
 For separate terminals:
@@ -234,3 +240,10 @@ does not establish live accuracy or justify a supply-shortage alert.
 Implementation references: [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/events/),
 [Streamlit Plotly charts](https://docs.streamlit.io/develop/api-reference/charts/st.plotly_chart),
 and [Streamlit AppTest](https://docs.streamlit.io/develop/api-reference/app-testing/st.testing.v1.apptest).
+# Regional live extension
+
+The v2 two-hour regional pipeline and local shadow worker are documented in
+[`regional_release_v2.md`](regional_release_v2.md). `/live` endpoints and the new dashboard
+workspaces are separate from the historical replay documented below. The live workspace
+reports an unavailable release until packaging and activation complete; seven actual days
+of observation and prospective evaluation remain distinct requirements.

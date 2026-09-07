@@ -4,12 +4,28 @@ A reproducible project for forecasting metropolitan French electricity demand ov
 next 24 elapsed hours. The methodological contract lives in
 [`PROJECT_SPEC.md`](PROJECT_SPEC.md).
 
+The separate **12-region v2 release** uses
+[`configs/regional_release_v2.yaml`](configs/regional_release_v2.yaml): demand available through
+origin minus two hours, expanding 2021–2023 validation, protected 2024 evaluation, and a local
+shadow worker. Its [runbook and teaching notes](docs/regional_release_v2.md) explain the full
+pipeline and its current execution status. Existing one-hour experiments and serving replay
+remain historical evidence. A running study or passing software tests is not a model release.
+
+The dashboard now has **Live pilot** and **Regional release v2** workspaces alongside replay
+and the original regional explorer. Run `python scripts/run_control_tower.py --live-worker`
+in the configured platform environment. Live forecasts require a verified active package;
+pending releases and missed jobs are shown explicitly.
+
+Optional [3D forecast profiles and regional error radar](docs/forecast_perspectives.md) extend
+the regional workspaces. They share the selected forecast origin, preserve missing data, and
+include explanations and exercises for interpreting the charts.
+
 ## Setup
 
 Requirements: [`uv`](https://docs.astral.sh/uv/) and Python 3.12.
 
 ```bash
-uv sync
+uv sync --extra platform --extra training
 uv run pytest
 ```
 
@@ -283,6 +299,13 @@ Open <http://127.0.0.1:8501> for the forecast explorer, accuracy charts, saved r
 service status. This baseline uses real 2023 development data and is explicitly historical
 replay. See [the control-tower learning guide](docs/control_tower.md) for first-time artifact
 preparation, API examples, Docker Compose, verification, and exercises.
+
+The **Regional experiments** workspace links a France map, forecast/observation series,
+target-hour slider and region × horizon error grid using the existing six-model,
+12-region benchmark. Prepare its optional snapshot with
+`uv run --extra platform python -m powercast.serving.experiment_data`.
+See [the regional explorer guide](docs/regional_explorer.md) for sources, controls,
+metrics and a learning exercise. The serving replay remains Île-de-France only.
 
 ## Layout
 

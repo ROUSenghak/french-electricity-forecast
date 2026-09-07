@@ -76,6 +76,14 @@ def settings(tmp_path):
     return Settings(bundle=bundle, replay=replay, run_db=tmp_path / "runs.sqlite3")
 
 
+def test_optional_experiments_do_not_block_serving(settings, tmp_path):
+    settings.experiments = tmp_path / "no-experiment-snapshot"
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/experiments/catalog").status_code == 503
+        assert client.get("/health/ready").status_code == 200
+        assert client.get("/catalog").status_code == 200
+
+
 def test_prediction_persistence_metrics_and_contract(settings):
     request = {"region_code": "11", "origin_ts_utc": "2023-01-10T00:00:00Z"}
     with TestClient(create_app(settings)) as client:

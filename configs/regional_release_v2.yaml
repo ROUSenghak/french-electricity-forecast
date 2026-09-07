@@ -1,0 +1,62 @@
+protocol_version: 2
+name: regional_two_hour_live_pilot
+seed: 42
+regions: ['11', '24', '27', '28', '32', '44', '52', '53', '75', '76', '84', '93']
+target:
+  unit: MW
+  aggregation: complete_duration_weighted_hour
+  timezone: UTC
+  calendar_timezone: Europe/Paris
+  accepted_cadence_minutes: [15, 30]
+  load_availability_hours: 2
+  horizons: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+  impute_load: false
+development:
+  start: '2017-01-01T00:00:00Z'
+  validation_years: [2021, 2022, 2023]
+  protected_test_year: 2024
+  embargo_hours: 24
+models:
+  ridge_alphas: [0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000]
+  classical:
+    arima_110: {order: [1, 1, 0], seasonal_order: [0, 0, 0, 0], trend: n}
+    arima_210: {order: [2, 1, 0], seasonal_order: [0, 0, 0, 0], trend: n}
+    arima_111: {order: [1, 1, 1], seasonal_order: [0, 0, 0, 0], trend: n}
+    sarima_100: {order: [1, 0, 0], seasonal_order: [1, 0, 0, 24], trend: c}
+    sarima_200: {order: [2, 0, 0], seasonal_order: [1, 0, 0, 24], trend: c}
+  classical_maxiter: 100
+  lightgbm:
+    trials: 40
+    screening_horizons: [1, 4, 12, 24]
+    finalists: 3
+    learning_rate: [0.02, 0.1]
+    num_leaves: [15, 63]
+    n_estimators: [100, 1000]
+    min_child_samples: [20, 200]
+    reg_lambda: [0.0, 10.0]
+    objective: regression_l1
+    max_concurrent_fits: 2
+selection:
+  primary: equal_mean_region_year_wape
+  tie_tolerance_pp: 0.01
+  reference: regional_ridge
+  max_region_relative_degradation: 0.05
+  require_complete_predictions: true
+  bootstrap_block_days: 7
+  bootstrap_replicates: 1000
+  bootstrap_confidence: 0.95
+intervals:
+  nominal_coverage: 0.90
+  window_days: 90
+  minimum_residuals: 200
+  accepted_coverage: [0.85, 0.95]
+  quantile_method: higher
+  lower_bound: 0
+operations:
+  ingest_minute: 50
+  issue_minute: 0
+  shadow_days_required: 7
+  forecast_deadline_seconds: 60
+  auto_promote: false
+  weather_is_challenger: true
+  retries: 3

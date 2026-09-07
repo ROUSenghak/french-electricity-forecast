@@ -1,5 +1,6 @@
 """Start the local API and dashboard together; Ctrl+C stops both children."""
 
+import argparse
 import os
 import subprocess
 import sys
@@ -10,6 +11,19 @@ import httpx
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--live-worker", action="store_true", help="Also run the hourly live shadow worker"
+    )
+    parser.add_argument(
+        "--startup-timeout",
+        type=float,
+        default=120,
+        help="Seconds allowed for API startup and replay artifact loading (default: 120)",
+    )
+    arguments = parser.parse_args()
+    if arguments.startup_timeout <= 0:
+        parser.error("--startup-timeout must be positive")
     root = Path(__file__).resolve().parents[1]
     children = []
     try:
@@ -34,7 +48,7 @@ def main():
                 cwd=root,
             )
         )
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + arguments.startup_timeout
         while time.monotonic() < deadline:
             if children[0].poll() is not None:
                 raise RuntimeError("API process exited; inspect the log above")
@@ -73,6 +87,10 @@ def main():
             "Control tower: http://127.0.0.1:8501 · API docs: http://127.0.0.1:8000/docs",
             flush=True,
         )
+        if arguments.live_worker:
+            children.append(
+                subprocess.Popen([sys.executable, "-m", "powercast.v2.cli", "worker"], cwd=root)
+            )
         while all(child.poll() is None for child in children):
             time.sleep(0.5)
         raise RuntimeError("A service exited; stopping the other service")

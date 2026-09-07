@@ -1230,3 +1230,11 @@ If information from the future crosses backward through this chain, the evaluati
 The forecasting model is therefore only one component of the project.
 
 The main objective is to build a forecasting system whose **data, assumptions, validation, results and software pipeline can all be trusted and reproduced**.
+# Scope note: regional release v2
+
+The original national specification below remains the reference for the national research.
+The separate regional live pilot follows `configs/regional_release_v2.yaml` and
+`docs/regional_release_v2.md`: all 12 configured regions, two-hour demand availability,
+equal-weight regional/year WAPE selection, expanding 2021–2023 validation, and a frozen
+2024 final evaluation. Earlier one-hour regional results are not directly interchangeable
+with this release. This note does not rewrite the historical national experiments.

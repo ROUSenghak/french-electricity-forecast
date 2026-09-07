@@ -16,6 +16,8 @@ from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, FiniteFloat
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from powercast.api.experiments import experiment_router
+from powercast.api.live import live_router
 from powercast.data.manifest import sha256_file
 from powercast.serving.regional_ridge import (
     load_bundle,
@@ -24,6 +26,7 @@ from powercast.serving.regional_ridge import (
     utc_origin,
 )
 from powercast.serving.replay_data import available_origins, validate_frame
+from powercast.v2.runtime import runtime_path
 
 LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +36,9 @@ class Settings(BaseSettings):
     bundle: Path = Path("artifacts/regional_ridge/ile_de_france_2023")
     replay: Path = Path("artifacts/control_tower/replay")
     run_db: Path = Path("artifacts/control_tower/runs.sqlite3")
+    experiments: Path = Path("artifacts/control_tower/experiments")
+    live_runtime: Path = Field(default_factory=runtime_path)
+    release_evidence: Path = Path("artifacts/regional_release_v2")
 
 
 class ForecastRequest(BaseModel):
@@ -291,6 +297,12 @@ def create_app(settings=None):
         yield
 
     app = FastAPI(title="Powercast Control Tower", version="0.1.0", lifespan=lifespan)
+    app.include_router(experiment_router(settings.experiments))
+    app.include_router(
+        live_router(
+            settings.live_runtime, settings.release_evidence, settings.experiments / "map.json"
+        )
+    )
 
     @app.exception_handler(sqlite3.Error)
     async def storage_error(request, exc):

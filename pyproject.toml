@@ -24,11 +24,14 @@ postgres = [
 platform = [
     "fastapi>=0.115,<1",
     "joblib>=1.4,<2",
+    "lightgbm>=4.6,<5",
     "plotly>=6,<7",
     "scikit-learn>=1.5,<2",
     "streamlit>=1.45,<2",
+    "statsmodels>=0.14.6,<0.16",
     "uvicorn>=0.34,<1",
 ]
+training = ["optuna>=4,<5"]
 
 [project.scripts]
 powercast-calendar = "powercast.data.calendar:main"
@@ -38,6 +41,7 @@ powercast-features = "powercast.features.builder:main"
 powercast-meteo = "powercast.data.meteo:main"
 powercast-rte = "powercast.data.rte:main"
 powercast-regional-benchmark = "powercast.evaluation.regional:main"
+powercast-release = "powercast.v2.cli:main"
 
 [dependency-groups]
 dev = [

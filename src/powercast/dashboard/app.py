@@ -7,6 +7,8 @@ import pandas as pd
 import streamlit as st
 
 from powercast.dashboard.charts import demand_chart, error_chart
+from powercast.dashboard.experiments import render_experiments
+from powercast.dashboard.live import render_live, render_release_research
 
 API_URL = os.environ.get("POWERCAST_API_URL", "http://127.0.0.1:8000").rstrip("/")
 
@@ -38,6 +40,18 @@ def main():
     )
     st.markdown("**POWERCAST / ELECTRICITY INTELLIGENCE**")
     st.title("Electricity consumption control tower")
+    workspace = st.sidebar.radio(
+        "Workspace", ["Serving replay", "Regional experiments", "Live pilot", "Regional release v2"]
+    )
+    if workspace == "Live pilot":
+        render_live(api)
+        return
+    if workspace == "Regional release v2":
+        render_release_research(api)
+        return
+    if workspace == "Regional experiments":
+        render_experiments(api)
+        return
     st.caption("Historical replay · Île-de-France · 24 hourly forecasts · Regional Ridge")
     catalog = api("GET", "/catalog")
     health = api("GET", "/health/ready")

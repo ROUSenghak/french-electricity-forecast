@@ -6,5 +6,8 @@
 !src/**
 !.streamlit/
 !.streamlit/**
+!configs/
+!configs/regional_release_v2.yaml
+!configs/calendar.yaml
 **/__pycache__
 **/*.pyc

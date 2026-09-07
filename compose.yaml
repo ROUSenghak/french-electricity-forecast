@@ -7,9 +7,14 @@ services:
       POWERCAST_BUNDLE: /app/bundle
       POWERCAST_REPLAY: /app/replay
       POWERCAST_RUN_DB: /app/runtime/runs.sqlite3
+      POWERCAST_EXPERIMENTS: /app/experiments
+      POWERCAST_LIVE_RUNTIME: /app/runtime/live
+      POWERCAST_RELEASE_EVIDENCE: /app/research
     volumes:
       - ./artifacts/regional_ridge/ile_de_france_2023:/app/bundle:ro
       - ./artifacts/control_tower/replay:/app/replay:ro
+      - ./artifacts/control_tower/experiments:/app/experiments:ro
+      - ./artifacts/regional_release_v2:/app/research:ro
       - runs:/app/runtime
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
@@ -27,5 +32,15 @@ services:
     depends_on:
       api:
         condition: service_healthy
+  worker:
+    build: .
+    profiles: [live]
+    command: ["python", "-m", "powercast.v2.cli", "--runtime", "/app/runtime/live", "worker"]
+    environment:
+      POWERCAST_LIVE_RUNTIME: /app/runtime/live
+    volumes:
+      - runs:/app/runtime
+    restart: unless-stopped
+    stop_grace_period: 30s
 volumes:
   runs:

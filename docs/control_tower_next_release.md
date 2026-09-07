@@ -4,6 +4,11 @@ Status: Stage 1 items 1–3 are implemented: transactional run/audit persistence
 storage failures, and a rolled-back readiness write probe. The remaining stages are planned.
 No model is promoted by this work.
 
+Frontend addition: the [regional experiment explorer](regional_explorer.md) now links
+the existing 12-region benchmark to a map, forecast series, hour slider and error grid.
+It is a historical evidence workspace, not a multi-region serving release; the operational
+stages below still apply.
+
 ## Starting point
 
 The current application serves a saved regional Ridge model through FastAPI, preserves
