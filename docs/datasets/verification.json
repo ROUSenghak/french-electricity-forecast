@@ -1,0 +1,44 @@
+{
+  "verified_at_utc": "2026-09-07T20:11:17.648516+00:00",
+  "scope": "Documentation only: four-layer regional v2 validation guide plus preserved historical dictionary",
+  "output": "output/pdf/project_dataset_documentation.pdf",
+  "output_sha256": "b49e6e698090223df177dab68ce9488550e988da72e29a0ee09467fe5680a5e9",
+  "guide_pages": 12,
+  "appendix_pages": 25,
+  "total_pages": 37,
+  "named_test_references_resolved": 15,
+  "focused_tests": {
+    "command": "python -m pytest tests/models/test_release_v2.py tests/models/test_release_execution_v2.py tests/models/test_live_v2.py -q",
+    "passed": 35,
+    "failed": 0,
+    "warnings": 449,
+    "elapsed_seconds": 14.78,
+    "log": "evidence/focused_tests.log",
+    "scope": "Controlled fixtures and temporary stores; not a full raw-data revalidation or elapsed live pilot"
+  },
+  "builder_lint": "ruff check passed",
+  "builder_format": "ruff format --check passed",
+  "visual_review": {
+    "renderer": "pdftoppm -scale-to 1100 -png",
+    "all_37_pages_inspected_in_contact_sheets": true,
+    "new_guide_detail_pages_inspected": [
+      7,
+      11
+    ],
+    "new_layout_clipping_or_overlap_observed": false
+  },
+  "appendix_preservation": {
+    "content_streams_text_page_dimensions_annotation_counts": "all 25 pages equal",
+    "rendered_pages_pixel_identical": 25,
+    "internal_link_destinations_correctly_offset": 114
+  },
+  "protected_targets_read": false,
+  "raw_data_rebuilt": false,
+  "scientific_or_runtime_code_changed": false,
+  "limitations": [
+    "The historical dictionary retains its original dense tables and dated national/one-hour scope.",
+    "Observed Parquet schemas and report hashes do not certify every underlying value.",
+    "Comprehensive field validation, governed anomaly/drift thresholds and a unified gate ledger remain proposed.",
+    "Software tests do not prove model accuracy, release readiness or seven-day operational availability."
+  ]
+}

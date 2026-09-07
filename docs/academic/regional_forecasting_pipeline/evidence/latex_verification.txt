@@ -1,0 +1,3 @@
+latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+Passed. 35 pages; no overfull/underfull boxes or unresolved references.
+All rendered pages inspected.

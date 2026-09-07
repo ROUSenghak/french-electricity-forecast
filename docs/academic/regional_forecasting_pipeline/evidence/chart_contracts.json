@@ -1,0 +1,128 @@
+[
+  {
+    "figure": "demand_seasonality",
+    "question": "How do demand levels vary through time?",
+    "scope": "12 regions; 84 monthly means; observed 2017-2023 hours only",
+    "takeaway": "Relative levels reveal seasonal and interannual structure; no causal attribution.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "model_comparison",
+    "question": "Which completed candidate has the lowest primary error?",
+    "scope": "12 regions; validation 2021-2023; all 24 horizons; complete common cohort",
+    "takeaway": "Regional Ridge leads completed candidates; unfinished LightGBM excluded.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "ridge_search",
+    "question": "How sensitive is Ridge to regularization?",
+    "scope": "16 alphas per family; all regions/years; horizons 1,4,12,24 only",
+    "takeaway": "Broad low-penalty plateau; selected alpha follows the declared tie rule.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "lightgbm_search",
+    "question": "What evidence exists from the unfinished search?",
+    "scope": "Snapshot: 23/40 trials; horizons 1,4,12,24; all regions/years",
+    "takeaway": "Screening only; not a full-horizon or protected-test result.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "horizon_errors",
+    "question": "Does model ranking change with forecast distance?",
+    "scope": "Same 12 regions and 2021-2023 targets, conditioned on each horizon",
+    "takeaway": "Horizon diagnostics complement the predeclared overall selection metric.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "region_horizon",
+    "question": "Where does Regional Ridge have larger relative error?",
+    "scope": "12 x 24 cells; each averages WAPE equally across 2021,2022,2023",
+    "takeaway": "Regional heterogeneity remains visible rather than hidden by demand weighting.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "seasonal_errors",
+    "question": "How does development error vary by season?",
+    "scope": "UTC target-month seasons; 2021-2023; all 24 horizons and 12 regions",
+    "takeaway": "Season-specific diagnostics do not establish future seasonal reliability.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "forecast_example",
+    "question": "How close are issued curves to observations?",
+    "scope": "Fixed example origin 2023-01-10 00:00 UTC; region 11; horizons 1-24",
+    "takeaway": "A preselected illustration, not a representative or selection sample.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "residual_diagnostics",
+    "question": "Are errors centred, and where do large misses occur?",
+    "scope": "Regional Ridge; region 11; horizon 24; 2023; n=8591",
+    "takeaway": "Density and signed-error shape are diagnostic, not proof of independent errors.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "residual_dependence",
+    "question": "Do forecast errors remain temporally dependent?",
+    "scope": "Region 11; h=24; 2023; exact hourly grid and pairwise nonmissing pairs",
+    "takeaway": "Dependence motivates block comparisons; no iid confidence band is asserted.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "paired_comparison",
+    "question": "How uncertain are completed development differences?",
+    "scope": "Paired 7-day origin blocks; all regions/horizons together; 1,000 resamples; seed 42",
+    "takeaway": "Exploratory 95% percentile intervals; reused development data, not final inference.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "interval_diagnostic",
+    "question": "How does chronological calibration behave in development?",
+    "scope": "Region 11, 2023; seed from OOS late-2022 predictions; 24 horizons",
+    "takeaway": "Development illustration only; not the protected-2024 interval gate.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "regional_radar",
+    "question": "Do relative regional profiles differ across models?",
+    "scope": "Per-region WAPE, averaged equally across 2021-2023; all horizons",
+    "takeaway": "Lower radius is better; polygon area is not an aggregate performance metric.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  },
+  {
+    "figure": "regional_3d",
+    "question": "How do regional next-day curves differ at one origin?",
+    "scope": "Fixed origin 2023-01-10 00:00 UTC; all regions/horizons; categorical region axis",
+    "takeaway": "Separate curves, no interpolated regional surface; use 2D plots for precise comparison.",
+    "renderer": "Matplotlib, vector PDF",
+    "palette": "Okabe-Ito; lines also distinguished by style",
+    "missingness": "preserved; eligible rows specified in evidence"
+  }
+]

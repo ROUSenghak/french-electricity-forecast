@@ -1,0 +1,245 @@
+...................................                                      [100%]
+=============================== warnings summary ===============================
+../../Library/Application Support/Powercast/venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/macbookair/Library/Application Support/Powercast/venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/models/test_release_v2.py: 6 warnings
+tests/models/test_release_execution_v2.py: 2 warnings
+tests/models/test_live_v2.py: 4 warnings
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/features.py:54: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    start, end = origin - pd.Timedelta(hours=169), origin + pd.Timedelta(hours=24)
+
+tests/models/test_release_v2.py::test_two_hour_information_contract
+tests/models/test_release_v2.py::test_two_hour_information_contract
+tests/models/test_release_v2.py::test_two_hour_information_contract
+tests/models/test_release_execution_v2.py::test_packaging_compares_batch_and_serving_paths
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[None]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/features.py:67: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    frame.loc[frame.target_ts_utc.gt(origin - pd.Timedelta(hours=2)), "target_load_mw"] = np.nan
+
+tests/models/test_release_v2.py::test_two_hour_information_contract
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:48: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    assert first.load_latest_available_mw == series.loc[issue - pd.Timedelta(hours=2)]
+
+tests/models/test_release_v2.py::test_two_hour_information_contract
+tests/models/test_release_v2.py::test_two_hour_information_contract
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:51: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    == series.loc[issue - pd.Timedelta(hours=169) : issue - pd.Timedelta(hours=2)].mean()
+
+tests/models/test_release_v2.py::test_two_hour_information_contract
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:53: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    assert first.load_origin_lag_24h_mw == series.loc[issue - pd.Timedelta(hours=24)]
+
+tests/models/test_release_v2.py::test_two_hour_information_contract
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:54: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    assert first.load_target_lag_168h_mw == series.loc[issue - pd.Timedelta(hours=167)]
+
+tests/models/test_release_v2.py::test_two_hour_information_contract
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:56: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    changed.loc[changed.target_ts_utc.gt(issue - pd.Timedelta(hours=2)), "target_load_mw"] = 1e12
+
+tests/models/test_release_v2.py::test_two_hour_information_contract
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:61: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    changed.loc[changed.target_ts_utc.eq(issue - pd.Timedelta(hours=169)), "target_load_mw"] = (
+
+tests/models/test_release_v2.py::test_training_embargo_and_protected_gate
+tests/models/test_release_v2.py::test_training_embargo_and_protected_gate
+tests/models/test_release_v2.py::test_tabular_roundtrip_and_prediction_parity[pooled_ridge]
+tests/models/test_release_v2.py::test_tabular_roundtrip_and_prediction_parity[regional_ridge]
+tests/models/test_release_v2.py::test_tabular_roundtrip_and_prediction_parity[lightgbm]
+tests/models/test_release_execution_v2.py::test_final_evaluation_once_and_failed_gates_are_retained[False]
+tests/models/test_release_execution_v2.py::test_final_evaluation_once_and_failed_gates_are_retained[False]
+tests/models/test_release_execution_v2.py::test_final_evaluation_once_and_failed_gates_are_retained[True]
+tests/models/test_release_execution_v2.py::test_final_evaluation_once_and_failed_gates_are_retained[True]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/study.py:29: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    return pd.Timestamp(f"{year}-01-01", tz="UTC") - pd.Timedelta(hours=24)
+
+tests/models/test_release_v2.py::test_training_embargo_and_protected_gate
+tests/models/test_release_v2.py::test_tabular_roundtrip_and_prediction_parity[pooled_ridge]
+tests/models/test_release_v2.py::test_tabular_roundtrip_and_prediction_parity[regional_ridge]
+tests/models/test_release_v2.py::test_tabular_roundtrip_and_prediction_parity[lightgbm]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/study.py:34: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    return frame.loc[frame.eligible & (frame.target_ts_utc + pd.Timedelta(hours=2)).le(cutoff)]
+
+tests/models/test_release_v2.py::test_training_embargo_and_protected_gate
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:70: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    assert (train.target_ts_utc + pd.Timedelta(hours=2)).max() <= cutoff_for_year(2021)
+
+tests/models/test_release_v2.py::test_hourly_aggregation_requires_complete_expected_slots[15]
+tests/models/test_release_v2.py::test_hourly_aggregation_requires_complete_expected_slots[30]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/data.py:124: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    usable &= result.index.get_level_values("hour") + pd.Timedelta(hours=1) <= retrieved_at
+
+tests/models/test_release_v2.py::test_intervals_use_only_available_out_of_sample_errors
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:147: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    "target_ts_utc": origins + pd.Timedelta(hours=1),
+
+tests/models/test_release_v2.py::test_intervals_use_only_available_out_of_sample_errors
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:160: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    altered.loc[altered.target_ts_utc + pd.Timedelta(hours=2) > origins[250], "target_load_mw"] = (
+
+tests/models/test_release_v2.py::test_intervals_use_only_available_out_of_sample_errors
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:168: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    future["origin_ts_utc"] += pd.Timedelta(days=100)
+
+tests/models/test_release_v2.py::test_intervals_use_only_available_out_of_sample_errors
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:169: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    future["target_ts_utc"] += pd.Timedelta(days=100)
+
+tests/models/test_release_v2.py::test_actual_retrieval_controls_interval_availability
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:179: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    "origin_ts_utc": [now - pd.Timedelta(days=2), now],
+
+tests/models/test_release_v2.py::test_actual_retrieval_controls_interval_availability
+tests/models/test_release_v2.py::test_actual_retrieval_controls_interval_availability
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:181: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    now - pd.Timedelta(days=2) + pd.Timedelta(hours=1),
+
+tests/models/test_release_v2.py::test_actual_retrieval_controls_interval_availability
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:182: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    now + pd.Timedelta(hours=1),
+
+tests/models/test_release_v2.py::test_actual_retrieval_controls_interval_availability
+tests/models/test_release_v2.py::test_actual_retrieval_controls_interval_availability
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:188: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    "actual_available_ts_utc": [now + pd.Timedelta(hours=1), now + pd.Timedelta(hours=3)],
+
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec0]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec1]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec2]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/estimators.py:111: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    training = series.loc[series.index + pd.Timedelta(hours=2) <= cutoff]
+
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec0]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec1]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec2]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/estimators.py:138: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    training.dropna().index.max() + pd.Timedelta(hours=2)
+
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec0]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec0]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec1]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec1]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec2]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec2]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/estimators.py:162: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    index = pd.date_range(combined.index.min(), origins.max() - pd.Timedelta(hours=2), freq="h")
+
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec0]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec0]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec1]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec1]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec2]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec2]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/estimators.py:176: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    positions = index.get_indexer(origins - pd.Timedelta(hours=2))
+
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec0]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec1]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec2]
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:211: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    available = series.loc[: issue - pd.Timedelta(hours=2)]
+
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec0]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec1]
+tests/models/test_release_v2.py::test_classical_forecasts_start_three_steps_after_o_minus_two[spec2]
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_release_v2.py:220: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    changed.loc[issue - pd.Timedelta(hours=1) :] = 1e8
+
+tests/models/test_release_v2.py::test_paired_bootstrap_keeps_region_weights
+tests/models/test_release_execution_v2.py::test_final_evaluation_once_and_failed_gates_are_retained[False]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/metrics.py:55: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    // pd.Timedelta(days=7)
+
+tests/models/test_release_execution_v2.py::test_final_evaluation_once_and_failed_gates_are_retained[False]
+tests/models/test_release_execution_v2.py::test_final_evaluation_once_and_failed_gates_are_retained[False]
+tests/models/test_release_execution_v2.py::test_final_evaluation_once_and_failed_gates_are_retained[True]
+tests/models/test_release_execution_v2.py::test_final_evaluation_once_and_failed_gates_are_retained[True]
+  /Users/macbookair/Library/Application Support/Powercast/venv/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py:3036: RuntimeWarning: invalid value encountered in divide
+    c /= stddev[:, None]
+
+tests/models/test_live_v2.py: 216 warnings
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_live_v2.py:31: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    "target_ts_utc": (pd.Timestamp(origin) + pd.Timedelta(hours=h)).isoformat(),
+
+tests/models/test_live_v2.py: 72 warnings
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/runtime.py:199: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    if target + pd.Timedelta(hours=2) > now:
+
+tests/models/test_live_v2.py::test_worker_restart_records_missed_origins_without_backdating
+tests/models/test_live_v2.py::test_worker_restart_records_missed_origins_without_backdating
+tests/models/test_live_v2.py::test_failed_scheduled_fetch_is_not_retried_on_every_tick_or_restart
+tests/models/test_live_v2.py::test_failed_scheduled_fetch_is_not_retried_on_every_tick_or_restart
+tests/models/test_live_v2.py::test_failed_scheduled_fetch_is_not_retried_on_every_tick_or_restart
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/worker.py:183: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    pd.Timestamp(previous) + pd.Timedelta(hours=1),
+
+tests/models/test_live_v2.py::test_worker_restart_records_missed_origins_without_backdating
+tests/models/test_live_v2.py::test_worker_restart_records_missed_origins_without_backdating
+tests/models/test_live_v2.py::test_failed_scheduled_fetch_is_not_retried_on_every_tick_or_restart
+tests/models/test_live_v2.py::test_failed_scheduled_fetch_is_not_retried_on_every_tick_or_restart
+tests/models/test_live_v2.py::test_failed_scheduled_fetch_is_not_retried_on_every_tick_or_restart
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/worker.py:184: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    hour - pd.Timedelta(hours=1),
+
+tests/models/test_live_v2.py::test_missing_release_is_explicit_failure
+tests/models/test_live_v2.py::test_future_placeholders_do_not_establish_freshness
+tests/models/test_live_v2.py::test_live_api_without_replay_assets
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/runtime.py:251: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    ((now - pd.Timedelta(days=7)).isoformat(),),
+
+tests/models/test_live_v2.py::test_failed_scheduled_fetch_is_not_retried_on_every_tick_or_restart
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_live_v2.py:147: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    Worker(tmp_path).tick(now + pd.Timedelta(seconds=1))
+
+tests/models/test_live_v2.py::test_failed_scheduled_fetch_is_not_retried_on_every_tick_or_restart
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_live_v2.py:149: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    now += pd.Timedelta(hours=1)
+
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[None]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[None]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_live_v2.py:252: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    pd.date_range(issue - pd.Timedelta(hours=169), issue - pd.Timedelta(hours=2), freq="h"),
+
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[None]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_live_v2.py:268: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    retrieved_at=issue - pd.Timedelta(minutes=10),
+
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[None]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_live_v2.py:315: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    result = worker.issue(issue, now=issue + pd.Timedelta(seconds=10))
+
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[None]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[None]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/worker.py:22: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    start, end = issue - pd.Timedelta(hours=169), issue + pd.Timedelta(hours=24)
+
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[None]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/worker.py:26: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    observations = store.observations(start, issue - pd.Timedelta(hours=2), asof=issue)
+
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[None]
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+  /Users/macbookair/Documents/french-electricity-forecast/src/powercast/v2/worker.py:40: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    ((issue - pd.Timedelta(days=92)).isoformat(), issue.isoformat(), release_id),
+
+tests/models/test_live_v2.py: 46 warnings
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_live_v2.py:314: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    monkeypatch.setattr(module, "stamp", lambda: (issue + pd.Timedelta(seconds=10)).isoformat())
+
+tests/models/test_live_v2.py::test_worker_complete_inputs_and_explicit_regional_failure[53]
+  /Users/macbookair/Documents/french-electricity-forecast/tests/models/test_live_v2.py:263: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`).Please use a specific unit instead.
+    & grid.target_ts_utc.eq(issue - pd.Timedelta(hours=169))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+35 passed, 449 warnings in 14.78s

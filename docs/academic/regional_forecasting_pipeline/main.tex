@@ -1,0 +1,1362 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[a4paper,margin=25mm,headheight=15pt,headsep=8mm,footskip=12mm]{geometry}
+\usepackage{microtype}
+\usepackage{setspace}
+\setstretch{1.13}
+\usepackage{amsmath,mathtools}
+\usepackage{graphicx,booktabs,tabularx,array}
+\usepackage[table]{xcolor}
+\usepackage{enumitem,needspace}
+\usepackage[section]{placeins}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,
+ urlcolor=blue!45!black,pdftitle={Regional Electricity Demand Forecasting: An End-to-End Methodology},
+ pdfauthor={Powercast project},pdfsubject={Regional release v2 methodology and development evidence}]{hyperref}
+\input{snapshot.tex}
+\definecolor{ink}{HTML}{183244}
+\definecolor{accent}{HTML}{0072B2}
+\definecolor{soft}{HTML}{F0F5F8}
+\definecolor{muted}{HTML}{536573}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{muted}{POWERCAST \quad / \quad REGIONAL RELEASE V2}}
+\fancyhead[R]{\small\textcolor{muted}{Methods and evidence}}
+\fancyfoot[L]{\footnotesize\textcolor{muted}{Development snapshot: \SnapshotDate}}
+\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\tabcolsep}{8pt}
+\renewcommand{\arraystretch}{1.38}
+\setlength{\textfloatsep}{18pt plus 3pt minus 2pt}
+\captionsetup{font=small,labelfont=bf,skip=9pt,justification=raggedright,singlelinecheck=false}
+\setlist[itemize]{leftmargin=1.5em,itemsep=4pt,topsep=5pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=5pt,topsep=5pt,parsep=0pt}
+\titleformat{\section}{\Large\bfseries\color{ink}}{\thesection}{0.65em}{}
+\titleformat{\subsection}{\large\bfseries\color{ink}}{\thesubsection}{0.65em}{}
+\titlespacing*{\section}{0pt}{18pt}{10pt}
+\titlespacing*{\subsection}{0pt}{13pt}{6pt}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\raggedbottom
+\numberwithin{equation}{section}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\R}{\mathcal{R}}
+\newcommand{\HH}{\mathcal{H}}
+\newcommand{\YY}{\mathcal{Y}}
+\newcommand{\EE}{\mathcal{E}}
+\newcommand{\II}{\mathcal{I}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\pred}{\widehat{y}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\note}[1]{\par\begingroup\color{muted}\small #1\par\endgroup}
+\newcommand{\takeaway}[1]{\par\noindent\textbf{Interpretation.} #1\par}
+\newcommand{\exercise}[1]{\par\noindent\textbf{Learning check.} #1\par}
+\newcommand{\reportfigure}[4]{%
+ \begin{figure}[!htbp]\centering
+ \includegraphics[width=#2\linewidth]{figures/#1.pdf}
+ \caption{#3}\label{fig:#4}\end{figure}}
+\begin{document}
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{12mm}
+{\small\sffamily\color{accent} POWERCAST \quad RESEARCH AND ENGINEERING REPORT\par}
+\vspace{15mm}
+{\fontsize{30}{36}\selectfont\bfseries\color{ink}
+Regional Electricity\par Demand Forecasting\par}
+\vspace{8mm}
+{\Large An end-to-end mathematical methodology\par}
+\vspace{4mm}
+{\large Data preparation, causal features, temporal validation,\par
+model comparison and monitored deployment\par}
+\vspace{15mm}
+\rule{\linewidth}{0.6pt}
+\vspace{5mm}
+\textbf{Scope}\par
+Twelve French regions; hourly UTC origins; horizons $+1$ to $+24$ hours;
+mean hourly demand in MW; a two-hour demand-availability allowance.
+\par
+\vspace{4mm}
+\textbf{Evidence status}\par
+Completed baseline development comparisons and an unfinished LightGBM study.
+The protected 2024 evaluation and a validated operational model release remain pending
+at the recorded snapshot. This report is a methods document with development evidence,
+not a final model card or release approval.
+\vfill
+\textbf{Repository snapshot}\par
+\SnapshotTime\par
+Commit \texttt{94751cb}; exact source and artifact hashes accompany the document.
+\vspace{8mm}
+{\small Prepared from the current repository implementation and saved out-of-sample
+predictions. Illustrative examples and pending procedures are identified explicitly.}
+\end{titlepage}
+
+\pagenumbering{roman}
+\begingroup
+\setstretch{1.0}
+\setlength{\parskip}{0pt}
+\tableofcontents
+\endgroup
+\clearpage
+\pagenumbering{arabic}
+
+\section{Technical summary and reading guide}
+The canonical v2 implementation and its saved artifacts define this report's scope
+\cite{repo}. Regional Ridge is the strongest \emph{completed} candidate in the current development
+comparison, with a mean regional/year weighted absolute percentage error (WAPE) of
+$5.1076\%$. The comparison covers all twelve regions, the validation years 2021--2023,
+and all twenty-four horizons. Its lead is development evidence; no protected-test claim
+follows from this ranking.
+
+The LightGBM study has completed \StudyTrials{} of forty trials at the snapshot, with
+a best screening WAPE of $\StudyBest\%$. Screening uses only horizons
+$\{1,4,12,24\}$. That value must not be ranked directly against full-horizon scores.
+Three LightGBM configurations must first complete the full evaluation. The method must
+then be frozen before the regional 2024 targets are opened by the v2 final-evaluation stage.
+
+The primary score first computes WAPE within each region and validation year, then
+averages those thirty-six values equally. This expresses the declared policy that a
+small region and a large region receive equal importance. It is distinct from an error
+ratio calculated after pooling all regional demand.
+
+\reportfigure{model_comparison}{0.96}{Completed development comparison. All candidates
+share the same expected forecast grid and independently reconciled eligibility masks.
+Bars begin at zero. Lower WAPE is better. LightGBM is omitted because its all-horizon
+comparison is unfinished.}{comparison}
+
+\textbf{How to read this report.} Sections 2--5 define the observations, information set
+and features. Sections 6--10 explain fitting, parameter search, metrics and empirical
+comparisons. Sections 11--13 describe uncertainty, release decisions and live operation.
+The final sections document verification, limitations and worked learning exercises.
+The appendix explains the optional radar and three-dimensional views.
+
+\clearpage
+\subsection*{The scientific and operational lifecycle}
+\addcontentsline{toc}{subsection}{The scientific and operational lifecycle}
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\small,>=Latex,
+ box/.style={draw=accent!70,fill=soft,rounded corners=2pt,text width=48mm,
+ align=center,minimum height=18mm,inner sep=6pt},
+ future/.style={box,draw=muted,dashed,fill=white}]
+\node[box] (raw) {1. Immutable source data\\demand and calendars};
+\node[box,below=8mm of raw] (hourly) {2. Validated hourly targets\\cadence, UTC, gaps and quality};
+\node[box,below=8mm of hourly] (features) {3. Origin-available features\\two-hour allowance};
+\node[box,below=8mm of features] (study) {4. Expanding development study\\2021--2023; tuning and comparison};
+\node[future,right=18mm of raw] (freeze) {5. Freeze the complete method\\features, parameters and gates};
+\node[future,below=8mm of freeze] (test) {6. Protected 2024 evaluation\\point errors and calibration};
+\node[future,below=8mm of test] (package) {7. Operational refit and package\\verified shadow activation};
+\node[future,below=8mm of package] (live) {8. Prospective live pilot\\hourly issues and monitoring};
+\draw[->] (raw)--(hourly);\draw[->] (hourly)--(features);
+\draw[->] (features)--(study);
+\draw[->] (study.east) -- ++(.9,0) |- (freeze.west);
+\draw[->] (freeze)--(test);\draw[->] (test)--(package);\draw[->] (package)--(live);
+\end{tikzpicture}
+\caption{End-to-end methodology. Solid boxes describe prepared data and the active
+development stage. Dashed boxes are later scientific/release stages whose completion
+is not established at this snapshot. Live infrastructure exists, but an infrastructure
+implementation is not evidence of a completed forecasting pilot.}
+\end{figure}
+
+This sequence separates three decisions. First, data and availability checks determine
+which examples are valid. Second, development comparison determines which complete
+specification is frozen. Third, protected evaluation determines whether that specification
+meets the release policy. The operational refit then changes fitted coefficients without
+reopening model-selection choices.
+
+The report follows the implementation rather than proposing a replacement architecture.
+Its new calculations are descriptive exports and independent checks of saved development
+forecasts. They do not modify the running study, consume protected targets or activate a
+model release.
+
+\clearpage
+\section{Forecasting problem and mathematical notation}
+\subsection{The target and its time reference}
+Let $\R$ denote the set of twelve configured regions and let $\HH=\{1,\ldots,24\}$.
+We use an hourly UTC grid. The symbol $o$ denotes the forecast origin, $h$ denotes an
+elapsed-hour horizon, and $t=o+h$ denotes the target timestamp. All additions and
+subtractions involving these timestamps are in elapsed hours unless stated otherwise.
+
+The target $y_{r,t}$ is mean regional demand during the interval $[t,t+1\text{ hour})$,
+in megawatts. The issued point forecast is
+\begin{equation}
+ \pred_{r,o,h}=f_{m,r,h}(\boldsymbol{x}_{r,o,h};\widehat{\theta}),
+ \qquad r\in\R,\quad h\in\HH.
+\end{equation}
+Here $m$ identifies a model specification, $\boldsymbol{x}_{r,o,h}$ its predictors and
+$\widehat{\theta}$ its fitted parameters. Some model families share parameters across
+regions, while others fit each region separately.
+
+\begin{table}[!htbp]
+\centering
+\caption{Core notation. Timestamp-indexed quantities always refer to the same UTC grid.}
+\begin{tabularx}{\linewidth}{L{29mm}X}
+\toprule
+Symbol & Definition \\
+\midrule
+$r,o,h,t$ & Region, forecast origin, horizon and target time $t=o+h$. \\
+$y_{r,t}$ & Observed mean hourly demand, in MW. \\
+$\pred_{r,o,h}$ & Forecast issued at $o$ for target $t$. \\
+$\delta=2$ & Demand availability allowance, in hours from the bin start. \\
+$\II_o$ & Information available to an issued forecast at origin $o$. \\
+$e_{r,o,h}$ & Signed forecast error $\pred_{r,o,h}-y_{r,o+h}$. \\
+$\EE_{r,Y}$ & Eligible forecast instances for region $r$, target year $Y$. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Power, energy and overlapping forecasts}
+MW measures power. MWh measures energy. For a complete one-hour interval, a mean of
+$1{,}200$ MW corresponds numerically to $1{,}200$ MWh over that interval, but the model's
+target and error units remain MW. Four quarter-hour MW values must not be summed and
+labelled an hourly MW observation.
+
+A target hour may appear in up to twenty-four forecasts from different origins.
+These are twenty-four distinct forecasting decisions about one realization. Summing
+their target values does not measure additional realized consumption. This distinction
+applies to WAPE denominators and all dashboard summaries of forecast instances.
+
+\clearpage
+\section{Data lineage, validation and hourly preprocessing}
+\subsection{Source boundaries and provenance}
+Regional demand originates from RTE's regional \emph{\'eCO2mix} consolidated-and-definitive
+archive; the development loader selects definitive historical observations. The
+operational continuation uses the separate regional real-time feed. Public-holiday
+and school-vacation labels come from the project's preserved official calendar sources.
+
+The v2 development frame covers 2017--2023 and reuses the established regional data and
+calendar preparation code. The new v2 feature builder subsequently applies the two-hour
+contract. Reusing source preparation does not mean reusing the earlier one-hour feature
+matrix unchanged.
+
+The repository separates immutable raw downloads, generated development artifacts,
+protected evaluation material and nonsynced operational storage. The isolated 2026
+case study is descriptive external work and is excluded from model selection. Population
+and historical weather columns may exist in a source frame without belonging to the
+core predictor allow-list.
+
+Each reproducible data object needs a source identity, a content checksum, retrieval
+metadata, quality status and processing version. A checksum detects a change in content;
+it does not itself prove that a measurement is accurate. Revisions therefore require
+explicit comparison and a retained history rather than silent replacement.
+
+\subsection{Resolution-aware aggregation}
+Let $\Delta\in\{15,30\}$ be the declared source cadence in minutes, and set
+$K=60/\Delta$. Let $z_{r,t,j}$ be the source value for slot $j$ within hour $t$.
+The complete-hour indicator is
+\begin{equation}
+ C_{r,t}^{(\Delta)}=
+ \ind\!\left\{\begin{array}{l}
+ \text{exactly the }K\text{ expected slots are present and unique;}\\
+ \text{all values and time labels pass validation;}\\
+ \text{no mixed cadence occurs within the hour}
+ \end{array}\right\}.
+\end{equation}
+The processed target is
+\begin{equation}
+ y_{r,t}=
+ \begin{cases}
+ \displaystyle\frac{1}{60}\sum_{j=0}^{K-1}\Delta\,z_{r,t,j},
+     & C_{r,t}^{(\Delta)}=1,\\[6pt]
+ \text{missing}, & C_{r,t}^{(\Delta)}=0.
+ \end{cases}
+\end{equation}
+With equal slot durations this is the arithmetic mean. For observations of $1000$,
+$1200$, $1400$ and $1200$ MW in the four slots, the target is $1200$ MW. Removing one slot makes the target
+unavailable; the remaining three values do not represent a complete hour.
+
+The pipeline validates recognized region codes, duplicate keys, finite nonnegative
+measurements, exact slot placement and agreement between UTC instants and French local
+date/time labels. It preserves a complete UTC grid, including missing targets. No demand
+interpolation is performed.
+
+\clearpage
+\subsection{Daylight-saving time and missingness}
+UTC identifies elapsed hours unambiguously. The local zone \code{Europe/Paris} determines
+calendar features. At a clock transition, the source's civil labels must agree with the
+UTC instant; nonexistent spring-clock labels cannot be treated as ordinary observations.
+Likewise, an absent autumn transition hour is not manufactured by copying a neighbouring
+observation.
+
+The current development frame has $736{,}128$ region-hour rows. Of these, $736{,}044$
+have observed demand and $84$ are missing. The historical audit quarantined $168$
+nonexistent spring civil-time rows. Independent resolution-aware reaggregation of all
+seven annual partitions reproduced the existing hourly targets exactly, including missing
+values. These counts describe source preparation, not the larger number of examples
+excluded when a required lag or rolling window contains a gap.
+
+\subsection{Exploration before fitting}
+Exploration asks whether the prepared data support the intended model: Are daily and
+weekly cycles visible? Does scale vary across regions? Are gaps concentrated at known
+source boundaries? Have regional levels changed across years? Figure~\ref{fig:seasonality}
+shows one descriptive view using development data only.
+
+\reportfigure{demand_seasonality}{1.0}{Monthly mean demand divided by each region's own
+2017--2023 mean. The normalization reveals relative temporal variation while avoiding
+large regions dominating the colour scale. Available hourly observations are used;
+missing values are not imputed. Normalized values are descriptive and are not additional
+model predictors.}{seasonality}
+
+\takeaway{Daily, weekly and annual structure motivate the declared lag and calendar
+features. Descriptive patterns alone do not establish causality or demonstrate that a
+new predictor improves out-of-sample forecasting.}
+
+\note{Historical definitive observations are a proxy for past operational inputs.
+Their observation time does not prove their original publication time. The two-hour
+historical allowance is an explicit assumption; live operation additionally enforces
+actual retrieval timestamps.}
+
+\clearpage
+\section{Information availability and leakage prevention}
+\subsection{Observation time is not availability time}
+For a demand observation with bin timestamp $s$, the historical availability proxy is
+$a^{\mathrm{hist}}_{r,s}=s+\delta$. An origin $o$ may use only observations satisfying
+$s+\delta\leq o$. In live operation, the selected observation vintage must also have
+been retrieved strictly before the origin. If $\tau_v$ denotes its retrieval time, then
+\begin{equation}
+ (s\leq o-2)\ \land\ (\tau_v<o)
+ \quad\Longrightarrow\quad
+ y_{r,s}^{(v)}\text{ may enter }\II_o,
+\end{equation}
+provided all source and completeness checks pass. A value downloaded at 10:05 cannot
+be used to reconstruct a forecast allegedly issued at 10:00.
+
+Calendar labels describe a target's known civil-time attributes. They must have valid
+coverage and, in operation, an eligible retrieved calendar vintage. Future realized
+demand and future realized weather do not belong to $\II_o$.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1.16cm,y=1cm,>=Latex,font=\small]
+\draw[->,thick] (0,0)--(10.6,0);
+\foreach \x/\lab in {0/06:00,2/08:00,4/10:00,5/11:00,8/14:00,10/16:00}
+ {\draw (\x,.09)--(\x,-.09);\node[below=5pt] at (\x,0){\lab};}
+\draw[line width=4pt,accent] (0,.65)--(2,.65);
+\node[above,align=center] at (1,1.0){Eligible observed\\demand history};
+\draw[dashed,muted] (2,.1)--(2,.95);
+\node[below,align=center,text=accent] at (2,-.8){Latest bin\\$o-2$};
+\draw[dashed,ink] (4,.1)--(4,1.6);
+\node[above,align=center] at (4,1.6){Forecast origin\\$o$};
+\draw[->,thick,accent] (4,.65)--(8,.65);
+\node[above,align=center] at (7,1.0){Example horizon\\$h=4$};
+\node[below,align=center,text=accent] at (8,-.8){Target bin\\$t=o+4$};
+\end{tikzpicture}
+\caption{Availability example on an hourly UTC grid. At origin 10:00, the latest
+permitted load bin starts at 08:00. The $+4$ forecast concerns the bin starting at 14:00.
+The diagram shows a small slice of the much longer required history.}
+\label{fig:availability}
+\end{figure}
+
+\subsection{A testable invariance property}
+Let $D$ and $D'$ be two contexts that agree on all permitted demand values and calendar
+inputs but differ arbitrarily in unavailable demand. A leakage-safe serving function
+must satisfy
+\begin{equation}
+ \widehat{f}(D,o)=\widehat{f}(D',o).
+\end{equation}
+The v2 serving feature builder masks demand later than $o-2$ before constructing
+features. Automated tests perturb unavailable observations and check this invariance.
+This test complements chronological splitting: a correct split alone does not protect
+against a feature accidentally computed with future values.
+
+\clearpage
+\section{Feature engineering and declared feature selection}
+\subsection{Calendar representation at the target hour}
+Let $\ell(t)$ be the hour of day of $t$ in Paris local time and $d(t)$ its local day of
+year. The four continuous calendar features are
+\begin{align}
+ x_1&=\sin\!\left(2\pi\ell(t)/24\right),&
+ x_2&=\cos\!\left(2\pi\ell(t)/24\right),\\
+ x_3&=\sin\!\left(2\pi d(t)/365.2425\right),&
+ x_4&=\cos\!\left(2\pi d(t)/365.2425\right).
+\end{align}
+The paired coordinates preserve cyclic proximity: 23:00 and 00:00 are neighbours on
+the daily circle. A single sine coordinate would map some distinct hours to the same
+value, hence the cosine companion.
+
+The remaining calendar features are indicators:
+\begin{equation}
+ (x_5,x_6,x_7,x_8)=
+ \bigl(\ind_{\mathrm{weekend}},\ind_{\mathrm{public\ holiday}},
+ \ind_{\mathrm{school\ holiday}},\ind_{\mathrm{DST}}\bigr)_{r,t}.
+\end{equation}
+School vacations follow the project's configured regional school zone. These labels
+represent scheduled vacations, not every unexpected school closure. Public and school
+calendar joins must succeed; a missing label is not inferred from adjacent days.
+
+\subsection{Demand lags and rolling summaries}
+For a fixed region, the next four features are
+\begin{align}
+ x_9 &= y_{r,o-2}, & x_{10}&=y_{r,o-24},\\
+ x_{11}&=y_{r,o-168}, & x_{12}&=y_{r,o+h-168}.
+\end{align}
+The latest value anchors the current scale. Origin-relative lags describe previous-day
+and previous-week demand at the origin's clock position. The target-relative weekly
+lag describes the same elapsed-hour target one week earlier. Even at $h=24$, its
+timestamp is $o-144$, safely before the information cutoff.
+
+The rolling and change features are
+\begin{align}
+ x_{13}&=\frac{1}{24}\sum_{j=0}^{23}y_{r,o-2-j},\\
+ x_{14}&=\frac{1}{168}\sum_{j=0}^{167}y_{r,o-2-j},\\
+ x_{15}&=y_{r,o-2}-y_{r,o-24}.
+\end{align}
+The rolling windows require all 24 or 168 values. Their earliest timestamps are $o-25$
+and $o-169$, respectively. The change feature compares timestamps 22 hours apart;
+``versus 24h'' in its implementation name identifies the origin-relative reference,
+not a 24-hour difference ending at the latest available observation.
+
+\clearpage
+\subsection{A concrete feature row}
+Take region 11, origin 10 January at 10:00 UTC, and $h=4$. The target is 10 January at
+14:00 UTC. The demand inputs include:
+\begin{table}[!htbp]
+\centering
+\caption{Selected feature timestamps for the worked origin. All times are UTC.}
+\begin{tabularx}{\linewidth}{L{54mm}X}
+\toprule
+Predictor & Source timestamp or inclusive window \\
+\midrule
+Latest demand & 10 January, 08:00 \\
+Origin minus 24 hours & 9 January, 10:00 \\
+Origin minus 168 hours & 3 January, 10:00 \\
+Target minus 168 hours & 3 January, 14:00 \\
+24-hour rolling mean & 9 January, 09:00 to 10 January, 08:00 \\
+168-hour rolling mean & 3 January, 09:00 to 10 January, 08:00 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The input vector is $\boldsymbol{x}\in\mathbb{R}^{15}$, supplemented by a categorical
+region identifier for pooled models. Groupwise shifts prevent one region's history
+from leaking into another region's examples. Serving constructs the full region-hour
+context from $o-169$ through $o+24$; future rows provide calendars, not future demand.
+
+\subsection{Selection, transformations and exclusions}
+The fifteen numeric predictors are a predeclared domain- and availability-based
+allow-list. The current method does not perform recursive feature elimination,
+principal-component reduction or importance-driven feature removal. Ridge coefficient
+shrinkage and tree split selection are fitting mechanisms, not a separate scientific
+feature-selection experiment.
+
+For Ridge, each numeric feature is standardized using the current training partition:
+\begin{equation}
+ z_{i,j}=\frac{x_{i,j}-\mu_{j,\mathrm{train}}}{s_{j,\mathrm{train}}}.
+\end{equation}
+Here $\mu_{j,\mathrm{train}}$ is the training mean and $s_{j,\mathrm{train}}$ is the
+training standard deviation calculated with divisor $N$. A zero-variance feature
+uses a unit scaling factor in the fitted transformer.
+The same fitted means and scales transform validation and serving inputs. The region
+identifier is one-hot encoded for pooled Ridge; LightGBM treats it as categorical.
+Tree predictors are not standardized by the Ridge transformer.
+
+Population is excluded because historical publication vintages are unavailable.
+Future realized weather is unavailable at forecast time. A separate challenger uses
+five observed-weather features delayed by 48 hours: latest temperature, trailing
+24-hour mean/minimum/maximum temperature, and the 24-hour temperature change.
+It uses one station as a regional proxy, not a spatially representative weather average.
+
+\exercise{Explain why a very predictive variable can still be invalid. Then identify
+which timestamp check would reject tomorrow's measured temperature at today's origin.}
+
+\clearpage
+\section{Temporal experimental design and fitting isolation}
+\subsection{Eligibility is defined before predictions}
+Define input eligibility $A_{r,o,h}$ and evaluation eligibility $E_{r,o,h}$ by
+\begin{align}
+ A_{r,o,h}&=\ind\{\text{all required numeric inputs are finite and validated}\},\\
+ E_{r,o,h}&=A_{r,o,h}\,\ind\{y_{r,o+h}\text{ is observed}\}.
+\end{align}
+The model's predictions do not determine these indicators. A failed prediction on an
+eligible input is a forecast failure; it is not a reason to remove a difficult example
+from that model's denominator. The benchmark applies the shared eligibility framework
+to the classical and naive candidates as well as the tabular candidates.
+
+\subsection{Expanding training partitions}
+Let $b_Y$ denote 1 January at 00:00 UTC of validation year $Y$ and define
+$c_Y=b_Y-24$ hours. For a horizon $h$, the training partition is
+\begin{equation}
+ \mathcal{T}_{Y,h}=
+ \{(r,o,h): E_{r,o,h}=1,\quad o+h+2\leq c_Y\}.
+\end{equation}
+The validation partition contains target timestamps in year $Y$, where
+$Y\in\YY_{\mathrm{dev}}=\{2021,2022,2023\}$. Thus target year, not origin year,
+assigns the fold. The earliest origin for a target on 1 January at horizon 24 is
+31 December at 00:00, which explains the boundary embargo.
+
+\begin{table}[!htbp]
+\centering
+\caption{Nominal expanding windows. The last training labels are additionally restricted
+by the embargo and two-hour allowance.}
+\begin{tabularx}{\linewidth}{L{27mm}L{46mm}X}
+\toprule
+Validation & Nominal training years & Latest permissible label (UTC) \\
+\midrule
+2021 & 2017--2020 & 30 December 2020, 22:00 \\
+2022 & 2017--2021 & 30 December 2021, 22:00 \\
+2023 & 2017--2022 & 30 December 2022, 22:00 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Preprocessing and coefficients are fitted using each partition only. Each fit records
+its cutoff, latest available training label and training-row count. Validation inputs
+may incorporate earlier validation observations once those observations become
+available. Coefficients remain fixed through the validation year; classical filtered
+states update causally. This differs from refitting a model every hour.
+
+Temporal validation respects the ordering needed for forecasting \cite{fppcv}.
+The three annual folds are development model-selection evidence; they are not three
+independent, untouched final tests.
+
+\clearpage
+\subsection{Direct multi-horizon learning}
+For pooled Ridge or LightGBM, fit one function $f_h$ for each $h\in\HH$. Each function
+maps origin-available inputs directly to $y_{r,o+h}$:
+\begin{equation}
+ \pred_{r,o,h}=f_h(\boldsymbol{x}_{r,o,h},r),\qquad h=1,\ldots,24.
+\end{equation}
+Regional Ridge instead fits $f_{r,h}$, giving $12\times24=288$ estimators per refit.
+Pooled Ridge and LightGBM each have 24 estimators. These direct models do not feed a
+$+1$ prediction into a $+2$ model; each horizon learns its own mapping.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\small,>=Latex,
+ box/.style={draw=accent!70,fill=soft,rounded corners=2pt,align=center,
+ text width=33mm,minimum height=13mm,inner sep=6pt}]
+\node[box] (x) {One permitted\\information set $\II_o$};
+\node[box,right=16mm of x,yshift=21mm] (m1) {Horizon model $f_1$};
+\node[box,right=16mm of x] (m12) {Horizon model $f_{12}$};
+\node[box,right=16mm of x,yshift=-21mm] (m24) {Horizon model $f_{24}$};
+\node[right=12mm of m1] (y1) {$\pred_{r,o,1}$};
+\node[right=12mm of m12] (y12) {$\pred_{r,o,12}$};
+\node[right=12mm of m24] (y24) {$\pred_{r,o,24}$};
+\draw[->] (x.east)--(m1.west);\draw[->] (x)--(m12);
+\draw[->] (x.east)--(m24.west);
+\draw[->] (m1)--(y1);\draw[->] (m12)--(y12);\draw[->] (m24)--(y24);
+\end{tikzpicture}
+\caption{Direct forecasting architecture, showing three of the twenty-four horizon
+models. Calendar attributes and the target-relative weekly lag vary with the horizon,
+although the availability boundary is common.}
+\end{figure}
+
+\subsection{Why random splits and fitted residuals are unsuitable}
+A random split can place future operating regimes in the training set for earlier
+validation origins. It also places highly related neighbouring examples on both sides
+of the split. This does not mimic the chronological forecasting task.
+
+Training residuals answer how closely a model fits observations it has already seen.
+Out-of-sample forecast errors answer how well a fitted method predicts later targets.
+Parameter tuning and interval calibration require the latter. No default random
+early-stopping validation set is used in the LightGBM study.
+
+\exercise{For a target at 1 January 2021, 00:00, with $h=24$, calculate its origin and
+the latest permissible fitted training label. Explain why training through midnight
+on 31 December would violate the declared contract.}
+
+\clearpage
+\section{Candidate models: equations, assumptions and roles}
+\subsection{Weekly naive: an interpretable seasonal reference}
+The weekly naive forecast is
+\begin{equation}
+ \pred^{\mathrm{WN}}_{r,o,h}=y_{r,o+h-168}.
+\end{equation}
+It has no estimated coefficients. Its assumption is that the corresponding hour one
+week earlier is an adequate reference for the next target. It captures weekly repetition
+but cannot adapt to a changed demand level, unusual holiday or unexpected temperature
+effect except insofar as that change already appeared one week earlier.
+
+The reference is useful because a complicated model should justify itself against an
+easy-to-understand forecast. Its absence of fitting does not exempt it from input and
+forecast-coverage checks.
+
+\subsection{Pooled Ridge: shared linear relationships}
+Let $\boldsymbol{z}_{r,o,h}$ be standardized numeric features and let
+$\boldsymbol{d}_r$ be the one-hot region vector. Pooled Ridge fits
+\begin{equation}
+ \pred_{r,o,h}=b_h+\boldsymbol{\beta}_h^\top\boldsymbol{z}_{r,o,h}
+                   +\boldsymbol{\gamma}_h^\top\boldsymbol{d}_r.
+\end{equation}
+The coefficients minimize the regularized least-squares criterion
+\begin{equation}
+ \min_{b_h,\,\boldsymbol{\beta}_h,\,\boldsymbol{\gamma}_h}
+ \sum_{i\in\mathcal{T}_{Y,h}}(y_i-\pred_i)^2
+ +\alpha\bigl(\|\boldsymbol{\beta}_h\|_2^2+
+               \|\boldsymbol{\gamma}_h\|_2^2\bigr).
+\end{equation}
+The intercept is not penalized. The numeric slopes are shared; region indicators allow
+level offsets. A larger $\alpha$ discourages large coefficients, stabilizing a model
+whose lagged demand predictors are strongly related. Standardization makes the penalty
+more comparable across numeric feature scales \cite{ridge}.
+
+\subsection{Regional Ridge: separate regional relationships}
+Regional Ridge replaces shared coefficients with regional coefficients:
+\begin{equation}
+ \pred_{r,o,h}=b_{r,h}+\boldsymbol{\beta}_{r,h}^\top
+                              \boldsymbol{z}_{r,o,h}.
+\end{equation}
+Each region and horizon has its own training scaler and estimator. The implementation
+reuses the same transformer, including a constant region indicator within a regional
+fit; the intercept absorbs its level role.
+
+Separate fits allow daily and holiday effects to differ by region, at the cost of
+estimating more models from smaller partitions. Current development results favour
+this flexibility over a single pooled set of slopes. Ridge is trained with squared
+error; equal regional importance is imposed by the selection metric, not by claiming
+that its training objective is WAPE.
+
+\clearpage
+\subsection{ARIMA: autoregression, differencing and innovations}
+Let $B$ be the backshift operator, $By_t=y_{t-1}$. For clarity, suppress the regional
+index. Define
+\begin{equation}
+ \phi(B)=1-\sum_{j=1}^{p}\phi_jB^j,
+ \qquad \theta(B)=1+\sum_{j=1}^{q}\theta_jB^j.
+\end{equation}
+An ARIMA$(p,d,q)$ representation is
+\begin{equation}
+ \phi(B)(1-B)^d y_t=c+\theta(B)\varepsilon_t,
+\end{equation}
+where $\varepsilon_t$ is the one-step innovation. The autoregressive order $p$ controls
+lag dependence; $d$ controls differencing; $q$ controls dependence on past innovations.
+The moving-average term refers to model errors, not a rolling average of demand.
+
+Differencing aims to make the transformed series sufficiently stable for a fixed
+autoregressive representation: its mean and lag covariance should not systematically
+depend on calendar time. Enforced stationarity and invertibility constrain the fitted
+AR/MA parameters; they do not prove that real electricity demand has an unchanging regime.
+
+The bounded v2 candidates are $(1,1,0)$, $(2,1,0)$ and $(1,1,1)$, without a trend term.
+They use demand only, not the fifteen tabular covariates. For example, an ARIMA$(1,1,0)$
+models the next change using the previous change. The tested forms lack an explicit
+daily seasonal factor, a limitation relevant to hourly electricity demand.
+
+\subsection{SARIMA: explicit daily seasonal dependence}
+Seasonal ARIMA introduces seasonal polynomials and seasonal differencing:
+\begin{equation}
+ \Phi(B^s)\phi(B)(1-B)^d(1-B^s)^D y_t
+   =c+\Theta(B^s)\theta(B)\varepsilon_t.
+\end{equation}
+Here $s=24$ denotes daily seasonality, while $(P,D,Q)$ are seasonal orders. The
+implemented candidates are
+\begin{equation}
+ (1,0,0)\times(1,0,0)_{24},\qquad
+ (2,0,0)\times(1,0,0)_{24},
+\end{equation}
+both with a constant. In the first case, multiplying $(1-\phi B)(1-\Phi B^{24})$
+also creates a lag-25 cross-term. Seasonal structure is therefore richer than simply
+adding a single lag-24 predictor.
+
+The models use the state-space SARIMAX implementation without external regressors
+\cite{sarimax}. Training-only mean and scale normalize demand before fitting. Fits
+have bounded optimization iterations, a convergence retry and explicit failure handling.
+Parameters are fixed within a fold; filtered states update with permitted observations.
+From state time $o-2$, steps 3 through 26 correspond to reported horizons 1 through 24.
+
+\takeaway{A poor score for these bounded ARIMA orders does not establish that every
+possible ARIMA specification is unsuitable. It establishes how these declared
+candidates performed under this data, fitting and availability contract.}
+
+\clearpage
+\subsection{LightGBM: nonlinear pooled boosting}
+For each horizon, LightGBM builds an additive ensemble of regression trees:
+\begin{equation}
+ F_M(\boldsymbol{x},r)=F_0+eta\sum_{m=1}^{M}g_m(\boldsymbol{x},r),
+\end{equation}
+where $M$ is the number of trees, $\eta$ is the learning rate and each $g_m$ is a
+piecewise-constant tree function. Successive trees improve the current ensemble under
+the selected loss. Region is a categorical feature, allowing region-specific splits
+and interactions without fitting twelve entirely separate ensembles.
+
+The implemented objective is weighted absolute error, corresponding to
+\code{regression\_l1} \cite{lightgbm}. Its data-fit term is
+\begin{equation}
+ \mathcal{L}(F)=\sum_{i\in\mathcal{T}_{Y,h}}w_i\,|y_i-F(\boldsymbol{x}_i,r_i)|.
+\end{equation}
+This is combined with the configured tree-size constraints and leaf regularization.
+For region $r$, let $S_r$ be total demand in the current training partition. The row
+weights are computed as
+\begin{equation}
+ \widetilde{w}_i=S_{r_i}^{-1},\qquad
+ w_i=\frac{\widetilde{w}_i}
+ {N^{-1}\sum_{j=1}^{N}\widetilde{w}_j}.
+\end{equation}
+Consequently, the weighted absolute-error sum is proportional to the sum of regional
+absolute-error-to-demand ratios on that training partition. The weights use no
+validation demand. They support regional balance, although the final selection score
+also averages separately across validation years.
+
+Under absolute loss, an unconstrained optimum is a conditional median rather than a
+conditional mean. This does not change the definition of the target: each label is
+itself the mean demand within one hour. It changes which point functional of the
+uncertain hourly target the fitting loss favours.
+
+\begin{table}[!htbp]
+\centering
+\caption{LightGBM search bounds and the role of each parameter.}
+\begin{tabularx}{\linewidth}{L{35mm}L{25mm}X}
+\toprule
+Parameter & Range & Role \\
+\midrule
+Learning rate $\eta$ & 0.02--0.10 & Size of each boosting update. \\
+Leaves per tree & 15--63 & Complexity of each tree partition. \\
+Number of trees $M$ & 100--1,000 & Ensemble size. \\
+Minimum leaf samples & 20--200 & Resistance to very small fitted groups. \\
+L2 leaf regularization & 0--10 & Penalty on large leaf outputs. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\takeaway{Nonlinear interactions may help when the meaning of a lag depends on region,
+season or target hour. Extra flexibility must earn its place through common-cohort
+evaluation and the predeclared release gates.}
+
+\clearpage
+\section{Parameter tuning and computational scope}
+\subsection{Screening and full-horizon evaluation}
+Ridge screens sixteen penalties, $\alpha\in\{10^{-6},10^{-5},\ldots,10^9\}$, for
+each of the pooled and regional families. Each screening configuration is evaluated
+on $h\in\{1,4,12,24\}$ across all three development years and all twelve regions.
+Among scores within $0.01$ percentage points of the minimum, the larger penalty is
+preferred. Both families selected $\alpha=100$ and completed full-horizon evaluation.
+
+\reportfigure{ridge_search}{0.96}{Ridge screening results. Horizontal axes are
+logarithmic; the right panel explicitly zooms the near-optimal range. The selected
+penalty follows the declared tolerance and regularization
+preference; a flat portion of the curve means several penalties have similar screening
+performance. This plot uses four horizons, not the full-horizon comparison.}{ridge}
+
+For regional Ridge, the best raw screening value is $5.11574\%$ at $\alpha=10$.
+The selected $\alpha=100$ scores $5.11799\%$, only $0.00224$ percentage points higher.
+It is selected because it lies within the declared tolerance and regularizes more
+strongly. Thus parameter selection is not simply choosing the smallest plotted number.
+
+LightGBM uses forty seeded Optuna trials with a TPE sampler. Learning rate is searched
+on a logarithmic scale; leaf count, tree count and minimum leaf size are integers. Each
+trial uses all validation folds on the same four screening horizons. The best three
+configurations are then evaluated on all twenty-four horizons. There is no random
+early-stopping validation split.
+
+The current study runs one trial at a time with two LightGBM estimator threads. This
+stays below the two-concurrent-fit cap and bounds local resource use. Saved study and
+prediction checkpoints support resumption. Seeding supports reproducibility, but
+reproducibility also requires identical data, code, dependencies and study history.
+
+\note{Screening reduces computation, but can miss a configuration that performs best
+at unscreened horizons. This is a declared budget trade-off, not evidence that the
+forty-trial search finds a global optimum. No new tuning was performed to build this report.}
+
+\clearpage
+\subsection{The unfinished LightGBM evidence}
+\reportfigure{lightgbm_search}{0.96}{Snapshot of completed LightGBM trials. Points are
+completed trial scores; the step curve is the running minimum. At capture,
+\StudyTrials{} of forty trials were complete. Trial numbers are displayed one-based.
+The best screening score is $\StudyBest\%$.}{lgbm}
+
+The running minimum can only improve or remain unchanged by construction. Its decline
+does not itself demonstrate better generalization. The trial score is repeatedly
+optimized on the same development years, so a fresh evaluation remains necessary.
+
+The next computational step is to finish screening, evaluate the three finalists over
+all horizons, and compare them with completed candidates on identical eligibility
+cohorts. An unfinished candidate is not assigned a full-horizon rank or a release status.
+
+\subsection{What is tuned, and what is fixed}
+Hyperparameters control a fitting procedure: Ridge's $\alpha$, ARIMA/SARIMA orders,
+and LightGBM's tree parameters. Coefficients and tree splits are estimated separately
+inside each training partition. The feature allow-list, time splits, availability
+rule, primary metric and release gates are fixed by the protocol.
+
+Changing the feature contract after seeing final-test results would define a new
+scientific method. It would require a new evaluation design, rather than silently
+repeating the same protected-year exercise until a preferred result appears.
+
+\exercise{Why is $\StudyBest\%$ not yet a valid replacement for the full-horizon
+Regional Ridge score of $5.1076\%$? Identify the difference in horizon scope and the
+remaining selection steps.}
+
+\clearpage
+\section{Evaluation metrics and their denominators}
+\subsection{Point error measures}
+For an eligible instance $i=(r,o,h)$, define $e_i=\pred_i-y_i$. For a complete eligible
+cohort $\EE$ of size $n$, the point metrics are
+\begin{align}
+ \operatorname{MAE}(\EE)&=\frac{1}{n}\sum_{i\in\EE}|e_i|,\\
+ \operatorname{RMSE}(\EE)&=\sqrt{\frac{1}{n}\sum_{i\in\EE}e_i^2},\\
+ \operatorname{Bias}(\EE)&=\frac{1}{n}\sum_{i\in\EE}e_i.
+\end{align}
+All three are in MW. MAE summarizes absolute error; RMSE is more sensitive to large
+misses; positive bias means systematic overprediction. Bias can be near zero while
+absolute errors are large because positive and negative errors cancel.
+
+WAPE on a cohort with positive total absolute demand is
+\begin{equation}
+ W(\EE)=100\,\frac{\sum_{i\in\EE}|e_i|}{\sum_{i\in\EE}|y_i|}.
+\end{equation}
+Unlike MAPE, WAPE does not divide separately by every individual actual. A zero total
+denominator still makes it undefined. A WAPE of $5\%$ means that total absolute error
+is five units per hundred units of observed demand across the forecast instances;
+it is not the percentage of predictions classified as correct.
+
+\subsection{Primary selection metric}
+For a candidate specification $m$, the development score is
+\begin{equation}
+ S(m)=\frac{1}{|\R|\,|\YY_{\mathrm{dev}}|}
+       \sum_{r\in\R}\sum_{Y\in\YY_{\mathrm{dev}}}
+       W_m(\EE_{r,Y}).
+\end{equation}
+Each $\EE_{r,Y}$ contains all eligible origins and all twenty-four horizons whose
+target belongs to year $Y$. Thus $S$ is an equal mean of thirty-six ratios, not an
+average of per-row percentage errors and not a pooled demand-weighted ratio.
+
+The secondary aggregate WAPE is $W(\bigcup_{r,Y}\EE_{r,Y})$. For illustration, suppose
+one region has demand denominator 100 and absolute error 10, while another has demand
+denominator 1,000 and error 20. Equal-region WAPE is $(10\%+2\%)/2=6\%$; aggregate
+WAPE is $100(30/1100)\approx2.73\%$. Both calculations are valid, but they answer
+different weighting questions.
+
+\clearpage
+\subsection{Coverage and peak accuracy}
+Let $\Omega$ be the expected forecast grid. The two coverage measures are
+\begin{align}
+ C_{\mathrm{forecast}}&=
+ \frac{\sum_{i\in\Omega} A_i\ind\{\pred_i\text{ is finite}\}}
+      {\sum_{i\in\Omega} A_i},\\
+ C_{\mathrm{observation}}&=
+ \frac{\sum_{i\in\Omega}\ind\{y_i\text{ is finite}\}}{|\Omega|}.
+\end{align}
+A zero denominator is reported as unavailable. Forecast coverage conditions on input
+eligibility; it does not measure the fraction of all scheduled live jobs that succeeded.
+Live job availability must additionally count stale inputs, missed origins and downtime.
+
+The implementation withholds point scores for a cohort containing missing eligible
+predictions. It does not report an apparently improved score after dropping failures.
+The report builder independently checks the common cohorts and reconciles primary
+scores against saved manifests.
+
+For a complete twenty-four-hour forecast, define the observed and predicted peaks:
+\begin{align}
+ p_{r,o}&=\max_{h\in\HH}y_{r,o+h},&
+ \widehat{p}_{r,o}&=\max_{h\in\HH}\pred_{r,o,h},\\
+ h^*_{r,o}&=\arg\max_{h\in\HH}y_{r,o+h},&
+ \widehat{h}^*_{r,o}&=\arg\max_{h\in\HH}\pred_{r,o,h}.
+\end{align}
+Magnitude error is $|\widehat{p}_{r,o}-p_{r,o}|$ MW and timing error is
+$|\widehat{h}^*_{r,o}-h^*_{r,o}|$ hours. The implementation selects the earliest
+horizon for tied maxima. Incomplete twenty-four-hour profiles are excluded from peak
+metrics and their absence must remain visible in coverage reporting.
+
+\subsection{Disaggregated diagnostics}
+Errors are examined by region, target year, horizon, season and week. For this report's
+horizon plots, WAPE is calculated within each region/year/horizon before equal averaging
+across region-years. The repository's generic dimension reports can instead pool rows
+within a dimension; those ratios need not equal the equal-region diagnostic shown here.
+The caption and accompanying CSV identify the exact aggregation used.
+
+Seasons use target UTC months: December--February, March--May, June--August and
+September--November. Weekly reports use ISO target weeks. Bootstrap blocks, in contrast,
+are based on origin time so the full issued multi-horizon decision stays together.
+
+\clearpage
+\section{Development results and diagnostic interpretation}
+\subsection{Absolute errors and completeness on the shared cohort}
+The expected development grid contains $7{,}568{,}640$ forecast instances per candidate:
+$12$ regions, $26{,}280$ target hours across 2021--2023, and $24$ horizons. The shared
+input-eligible cohort contains $7{,}423{,}488$ instances. Of these, $7{,}422{,}624$ also
+have an observed target and enter point evaluation.
+
+Every completed candidate supplies finite forecasts on all input-eligible instances,
+giving conditional forecast coverage of $100\%$. This does not mean every expected
+instance has usable inputs. The $84$ missing development region-hours and their rolling
+history effects remain visible rather than being interpolated away.
+
+\begin{table}[!htbp]
+\centering
+\caption{Absolute error metrics over all eligible development forecast instances.
+These MW-valued metrics pool rows; they do not apply the equal-region/year weighting
+used by the primary WAPE. Positive bias denotes overprediction.}
+\begin{tabularx}{\linewidth}{Xrrr}
+\toprule
+Candidate & MAE (MW) & RMSE (MW) & Bias (MW) \\
+\midrule
+Regional Ridge & 212.47 & 299.67 & 16.86 \\
+Pooled Ridge & 221.05 & 311.37 & 8.81 \\
+SARIMA, nonseasonal $p=2$ & 233.04 & 351.40 & 12.52 \\
+SARIMA, nonseasonal $p=1$ & 245.03 & 370.28 & 7.05 \\
+Weekly naive & 349.26 & 544.94 & 9.89 \\
+ARIMA$(2,1,0)$ & 491.35 & 682.66 & 1.52 \\
+ARIMA$(1,1,1)$ & 510.10 & 708.31 & 1.47 \\
+ARIMA$(1,1,0)$ & 536.92 & 749.99 & 1.42 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Regional Ridge's aggregate WAPE is $4.9432\%$, whereas its primary equal-region/year
+WAPE is $5.1076\%$. The difference follows from the denominator and weighting choices;
+it is not a calculation inconsistency. The exported comparison CSV retains the exact
+values and cohort counts.
+
+The ARIMA candidates illustrate why bias alone cannot select a model: their pooled
+bias is relatively small while their absolute errors are much larger. Positive and
+negative misses cancel in the signed mean. MAE and RMSE retain their magnitude.
+
+\clearpage
+\subsection{Horizon and regional error structure}
+\reportfigure{horizon_errors}{0.96}{Horizon-specific WAPE, equally averaged across
+region/year groups. Each curve uses the same twelve regions and the same validation
+years. A local advantage at a short horizon does not replace the predeclared overall
+selection criterion.}{horizon}
+
+\reportfigure{region_horizon}{1.0}{Regional Ridge error by region and horizon. Each cell
+is the equal mean of three annual WAPE values. The colour scale is a percentage-error
+scale, not MW or demand volume.}{regionh}
+
+\takeaway{A single headline score hides differences in forecasting distance and region.
+These views locate weaknesses for interpretation and future development. They do not
+authorize changing the frozen method after inspecting protected 2024 outcomes.}
+
+\clearpage
+\subsection{Seasonal variation and observed-versus-forecast curves}
+\reportfigure{seasonal_errors}{0.96}{Season-conditioned development WAPE. Ratios are
+formed for each region/year/season and then equally averaged. All twenty-four horizons
+are included. Seasons follow UTC target months.}{seasonerrors}
+
+\reportfigure{forecast_example}{0.96}{A fixed illustrative forecast origin for
+Ile-de-France: 10 January 2023 at 00:00 UTC. The observed and forecast curves cover all
+twenty-four targets. The date was fixed for explanation, not selected to minimize or
+maximize error. One origin is not a representative accuracy estimate.}{example}
+
+\takeaway{Curve plots show the practical meaning of closeness: a model may follow
+the overall level but miss the peak time, or match the peak while missing the overnight
+level. Full-cohort metrics are needed to determine whether such behaviour persists.}
+
+\clearpage
+\subsection{Residual size, shape and temporal dependence}
+\reportfigure{residual_diagnostics}{1.0}{Regional Ridge, Ile-de-France, horizon 24,
+eligible 2023 targets. Left: a binned density view of forecast versus observed demand;
+the dashed line is equality. Right: the distribution of signed out-of-sample errors.
+The density view uses logarithmic count colouring to retain sparse and dense regions.}{residual}
+
+\reportfigure{residual_dependence}{0.96}{Pairwise residual lag correlations for the
+same region, horizon and year, preserving the hourly grid. Missing pairs are omitted
+at each lag. No independent-observation significance band is asserted.}{dependence}
+
+Residual diagnostics ask whether error magnitude depends on load level, whether the
+distribution is asymmetric and whether previous errors predict later errors. They
+are not a normality requirement for WAPE, nor proof that a point model is well calibrated.
+Temporal dependence also limits the validity of uncertainty calculations that treat
+millions of overlapping forecasts as independent observations.
+
+\clearpage
+\subsection{Paired block comparisons}
+For candidate $m$ and reference Regional Ridge $m_0$, define
+\begin{equation}
+ \Delta_m=S(m)-S(m_0).
+\end{equation}
+Negative values favour the candidate. Seven-day blocks are assigned from origin time;
+all regional and horizon records belonging to a sampled block move together. A block
+crossing New Year remains intact, including targets on either side of the year boundary.
+
+For each of $B=1000$ bootstrap replicates, sample the same number of blocks with
+replacement and recompute the regional/year ratios and their equal mean. Denote the
+resulting difference by $\Delta_m^{*(b)}$. The reported percentile interval is
+\begin{equation}
+ \left[Q_{0.025}\{\Delta_m^{*(b)}\}_{b=1}^{B},\,
+       Q_{0.975}\{\Delta_m^{*(b)}\}_{b=1}^{B}\right].
+\end{equation}
+Using the same blocks for both models preserves pairing: each model is assessed on
+the same sampled forecasting conditions. Resampling individual rows would break the
+joint regional and horizon structure.
+The seven-day block length is predeclared. It retains within-week dependence but cannot
+eliminate uncertainty from longer dependence, structural change or development selection.
+
+\reportfigure{paired_comparison}{1.0}{Exploratory paired development comparisons
+against Regional Ridge. Points are observed differences; horizontal segments are
+95\% bootstrap percentile intervals from 1,000 seven-day block resamples, seed 42.
+Positive differences favour Regional Ridge. These intervals use reused development
+data and are not final post-selection guarantees.}{paired}
+
+\subsection{A separate weather ablation}
+On matched rows, regional Ridge scores $5.10746\%$ without weather and $5.08318\%$
+with 48-hour-delayed observed weather. The paired 95\% interval for weather minus
+control is $[-0.04039,-0.00800]$ percentage points. This small development improvement
+does not admit the challenger to the core release. Weather availability defines the
+matched subset, explaining the slightly different control score. Future realized
+weather remains excluded.
+
+\clearpage
+\section{Chronological prediction-interval calibration}
+\subsection{Residual availability and the rolling calibration set}
+For an out-of-sample forecast issued at origin $u$, define absolute error
+$q_{r,u,h}=|y_{r,u+h}-\pred_{r,u,h}|$. Its availability time is
+\begin{equation}
+ a_{r,u,h}=\max\{u+h+2,\ \tau^{\mathrm{actual}}_{r,u+h}\},
+\end{equation}
+when an actual retrieval timestamp exists; historical calibration uses $u+h+2$ as
+the proxy. A residual cannot calibrate a forecast until its actual has become available.
+
+The rolling set at origin $o$ is
+\begin{equation}
+ \mathcal{Q}_{r,h}(o)=
+ \{q_{r,u,h}: o-90\text{ days}<a_{r,u,h}\leq o,
+                  \text{ the forecast instance is eligible}\}.
+\end{equation}
+The window is defined by residual availability, not merely its original target time.
+It is calculated separately for every region/horizon. Expiration must still occur
+during gaps with no newly arriving actuals.
+
+\subsection{Empirical radius and interval}
+Let $n=|\mathcal{Q}_{r,h}(o)|$. If $n<200$, the interval is unavailable. Otherwise sort
+the residuals as $q_{(1)}\leq\cdots\leq q_{(n)}$ and use the implementation's
+``higher'' empirical quantile:
+\begin{equation}
+ k=1+\lceil0.9(n-1)\rceil,\qquad \widehat{q}_{r,h}(o)=q_{(k)}.
+\end{equation}
+This is the pandas/NumPy empirical-quantile convention used by the code; it is not a
+claim to use a finite-sample conformal rank correction. The interval is
+\begin{equation}
+ L_{r,o,h}=\max\{0,\pred_{r,o,h}-\widehat{q}_{r,h}(o)\},\qquad
+ U_{r,o,h}=\pred_{r,o,h}+\widehat{q}_{r,h}(o).
+\end{equation}
+For a forecast of $6000$ MW and radius $450$ MW, it is $[5550,6450]$ MW. The radius
+reflects recent forecast errors for that region/horizon, not parameter uncertainty alone.
+
+Historical out-of-sample predictions seed calibration. Fitted-training residuals are
+not used. For final 2024 evaluation, late-2023 chronological predictions provide an
+initial residual history, followed by updates as 2024 observations become available.
+The complete procedure remains to be evaluated on the protected year.
+
+\clearpage
+\subsection{Calibration diagnostics and interval scoring}
+\reportfigure{interval_diagnostic}{0.96}{A development-only illustration of the existing
+interval procedure for region 11. Upper panel: a fixed January 2023 origin. Lower panel:
+empirical coverage across eligible 2023 intervals at each horizon, seeded with
+out-of-sample late-2022 residuals. The shaded 85--95\% band shows the predeclared
+final-gate range for context; this one-region development plot does not evaluate that
+final gate.}{intervals}
+
+For the $n_I$ eligible instances with finite intervals, coverage and mean width are
+\begin{equation}
+ \widehat{C}_I=\frac{1}{n_I}\sum_i\ind\{L_i\leq y_i\leq U_i\},
+ \qquad \overline{W}_I=\frac{1}{n_I}\sum_i(U_i-L_i).
+\end{equation}
+The nominal $90\%$ interval score, with miscoverage $\alpha_I=0.10$, is
+\begin{equation}
+ \operatorname{IS}_{\alpha_I}(L,U;y)=
+ (U-L)+\frac{2}{\alpha_I}(L-y)_+
+       +\frac{2}{\alpha_I}(y-U)_+,
+\end{equation}
+where $(a)_+=\max(a,0)$. Width penalizes uninformatively wide bands; the other terms
+penalize misses. Counts and unavailable intervals must accompany these metrics.
+
+\note{The 90\% level is nominal. Serial dependence, changing regimes and a finite
+rolling window preclude a distribution-free coverage claim here. Horizon-level
+deviations are reported; the specified hard coverage gates are overall and by region.}
+
+\clearpage
+\section{Method freeze, final evaluation and model selection}
+\subsection{Development selection and the simplicity rule}
+Only complete full-horizon candidates may enter final development selection. Among
+the admissible candidates, let $S_{\min}$ be the smallest primary score and define
+\begin{equation}
+ \mathcal{M}_{\mathrm{tie}}=
+ \{m:S(m)\leq S_{\min}+0.01\text{ percentage points}\}.
+\end{equation}
+Choose the simplest member of this set. The coded family order is weekly naive,
+pooled Ridge, regional Ridge, classical models, then LightGBM. Additional within-family
+complexity keys resolve applicable ties. This is a declared policy preference,
+not a universal ranking of model quality.
+
+Development paired intervals and regional degradation are retained as exploratory
+evidence. The hard final gates are applied after freezing; they are not a licence to
+retune the development winner on 2024.
+
+\subsection{The freeze as an auditable scientific boundary}
+The freeze binds the protocol, selected specification and regional Ridge reference,
+feature code and caches, development data, prediction evidence and dependencies through
+recorded identities and hashes. Access guards verify the freeze before the v2 final
+stage loads protected 2024 demand.
+
+The selected method and reference are refitted using eligible 2017--2023 labels under
+the same embargo and availability rules. Predictions and the chronological calibration
+procedure are then evaluated on 2024 once. Resuming interrupted computations under the
+same frozen specification is different from changing parameters after observing results.
+
+\subsection{Predeclared release gates}
+\begin{enumerate}
+ \item Require complete forecasts on eligible inputs and retain all failures.
+ \item For a replacement more complex than regional Ridge, require the upper bound
+       of the paired 95\% WAPE-difference interval to be below zero.
+ \item Require every region's candidate WAPE to be at most $1.05$ times the
+       corresponding regional Ridge WAPE.
+ \item Require nominal interval coverage between $85\%$ and $95\%$ overall and
+       separately in each region; report horizon deviations.
+\end{enumerate}
+If all gates pass, the result is \code{validated\_shadow}; otherwise it remains
+\code{experimental\_shadow}. A failed gate does not trigger retuning on 2024 or silently
+promote a substitute. At this document's snapshot, no freeze or final decision exists.
+
+\clearpage
+\section{Operational refit, packaging and live forecasting}
+\subsection{A model package is more than an estimator}
+After final evaluation, a separate operational refit uses the frozen specification and
+latest validated eligible labels. Coefficients, training cutoff and artifact identity
+may change, but the feature rules and model-selection method do not. Live performance
+must be reassessed prospectively.
+
+The release package carries fitted transformations and estimators, supported regions
+and horizons, the availability contract, training audit, calibration provenance/state,
+dependencies, checksums, reference inputs/predictions and evaluation evidence. Prediction
+parity checks compare training-side and serving-side execution on the same context.
+An atomic registry activation changes the active release pointer; rollback restores a
+previous verified release. Saved forecasts retain their original release identifier.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[font=\small,>=Latex,
+ box/.style={draw=accent!70,fill=soft,rounded corners=2pt,text width=37mm,
+ align=center,minimum height=15mm,inner sep=5pt}]
+\node[box] (raw) {Source snapshots\\retrieved at minute 50};
+\node[box,right=8mm of raw] (worker) {Hourly worker\\origin and input checks};
+\node[box,right=8mm of worker] (forecast) {Immutable forecasts\\release and origin IDs};
+\node[box,below=12mm of raw] (obs) {Observation vintages\\provisional and revised};
+\node[box,below=12mm of worker] (release) {Verified active package\\models and calibration};
+\node[box,below=12mm of forecast] (eval) {Append-only evaluations\\API and dashboard};
+\draw[->] (raw)--(worker);\draw[->] (worker)--(forecast);
+\draw[->] (raw)--(obs);\draw[->] (release)--(worker);
+\draw[->] (forecast)--(eval);
+\draw[->] (obs.south) -- ++(0,-.5) -| (eval.south);
+\end{tikzpicture}
+\caption{Single-host operational data flow. Issued predictions, later actual vintages
+and evaluations are separate records. Later revisions never rewrite an issued forecast.}
+\end{figure}
+
+\subsection{Scheduling, failure handling and monitoring}
+The worker retrieves the regional feed at UTC minute 50 and issues at the following
+hour within a 60-second deadline. Only snapshots retrieved before that origin can be
+used. Missing or stale history produces a recorded failure, with no interpolation or
+silent model substitution. Null future placeholders do not establish source freshness.
+
+Forecast identities are idempotent by release, region and origin. Job attempts persist
+across restart. A sleeping or stopped host leads to explicitly missed origins; newly
+retrieved information cannot backfill supposedly live forecasts in the past. Actual
+arrivals and revisions create distinguishable evaluations. SQLite runtime storage is
+outside the synced repository and supports verified backup and restore.
+
+\clearpage
+\section{Verification, limitations and remaining work}
+\subsection{Three separate meanings of reliability}
+\textbf{Software reliability} concerns the implementation: data-grain and DST checks,
+availability invariance, fold isolation, protected-target guards, metric reconciliation,
+artifact integrity, serving parity, routing, retries, restarts, rollback and backup/restore.
+The repository contains dedicated v2 test modules and timestamped verification logs.
+
+\textbf{Statistical reliability} concerns forecast performance outside fitting and
+tuning. Development scores support comparison, but the frozen 2024 evaluation remains
+pending. Successful software tests do not make that evaluation unnecessary.
+
+\textbf{Operational reliability} concerns the real worker, source and host. Seven
+consecutive days of observed live operation are required for the local pilot evidence.
+This elapsed-time requirement cannot be satisfied by simulation or historical replay.
+Seven days assess pipeline behaviour, not winter/summer reliability.
+
+\subsection{Checks performed specifically for this document}
+The companion builder reads development artifacts without fitting models or opening
+protected targets. It verifies the expected 2021--2023 grid for each horizon, matches
+cohort hashes across all eight completed candidates, independently recomputes primary
+WAPE to numerical agreement with saved manifests, and checks complete eligible
+predictions. It records source checksums and exports plotted statistics as CSV.
+
+The interval illustration uses the existing chronological calibrator, with 72
+independent direct-quantile reconciliations across horizons and query times. Figures
+are exported as vector PDF and PNG. The LaTeX build and rendered-page inspection
+record are supplied alongside the report. Document checks do not replace the project's
+application tests or the pending scientific release gates.
+
+\subsection{Limitations that affect interpretation}
+Historical definitive load is not an archive of what was published at each historical
+origin. Operational quarter-hour and consolidated half-hour observations can also
+differ in cadence and revisions. The historical two-hour proxy therefore requires
+prospective assessment, even with correct feature mathematics.
+
+Only bounded classical orders and forty LightGBM trials are in scope. Screening four
+horizons reduces computation but does not exhaust the parameter space. The feature set
+has no automatic feature-selection ablation. Weather uses a delayed single-station
+proxy; future issued-weather challengers need timestamped forecast archives. Reused
+development years and correlated forecast errors limit inferential conclusions.
+
+Container execution was not verified on the local host in the existing verification
+record because Docker was unavailable. Linux checks are configured separately; this
+document does not claim to have executed them.
+
+\clearpage
+\subsection{Remaining sequence and useful research questions}
+The remaining sequence is to finish LightGBM screening, complete the three full-horizon
+finalists, freeze the method, run the protected-year evaluation, issue the release
+decision, package the operational refit and collect real shadow-pilot evidence.
+No final winner or seven-day forecasting result is asserted in this report.
+
+After this release has an honest evaluation boundary, useful future questions include
+whether issued weather improves forecasts on matched vintages, whether regional error
+differences persist across seasons, and whether prospective availability is sufficient
+for the intended operating schedule. Any new model-selection study needs a defensible
+evaluation cohort rather than repeated tuning on the same protected targets.
+
+\section{Worked learning exercises}
+\subsection{Availability and temporal isolation}
+\textbf{Exercise.} At origin 10:00 UTC, predict the 14:00 bin. Identify the latest load,
+the weekly target lag and the beginning of the 168-hour rolling window.
+
+\textbf{Solution.} The latest load is the 08:00 bin. The target-relative weekly lag is
+14:00 seven days earlier. The rolling window begins at $o-169$, or 09:00 seven days
+earlier, and ends at 08:00 today. A value retrieved after 10:00 cannot enter this issue,
+even when its measurement timestamp is earlier.
+
+\textbf{Exercise.} For the first 2021 target at horizon 24, derive the fitting limit.
+
+\textbf{Solution.} The origin is 31 December 2020 at 00:00. This is also the fitting
+cutoff. A fitted label must have timestamp plus two hours no later than that cutoff,
+so its latest permissible timestamp is 30 December at 22:00.
+
+\subsection{Metrics, intervals and model choice}
+\textbf{Exercise.} Why can pooled WAPE favour a model that performs badly in a small
+region? Why does the release also inspect each region?
+
+\textbf{Solution.} Pooling weights a region in proportion to its demand denominator.
+A large improvement in a large region can hide degradation elsewhere. Equal regional
+selection weight and the 5\% regional degradation gate address different aspects of
+that concern: average regional quality and a per-region guardrail.
+
+\textbf{Exercise.} Why do 199 residuals produce no interval, and why is a 100\%-coverage
+interval not necessarily good?
+
+\textbf{Solution.} The declared minimum is 200 eligible available residuals. Extremely
+wide intervals can cover almost everything while conveying little information.
+Width and interval score complement coverage; exceeding the declared coverage band
+can indicate overly conservative uncertainty estimates.
+
+\clearpage
+\appendix
+\section{Reading radar and three-dimensional forecast views}
+\subsection{Regional radar: compare spokes, not polygon area}
+\reportfigure{regional_radar}{0.82}{Regional WAPE profiles for three completed models.
+Each spoke is a region code; radius is that region's WAPE averaged equally across
+2021--2023, including all horizons. Lower radius is better. Curves are unfilled so
+polygon area does not imply a valid aggregate metric.}{radar}
+
+Region codes correspond to: 11 Ile-de-France; 24 Centre-Val de Loire;
+27 Bourgogne-Franche-Comte; 28 Normandie; 32 Hauts-de-France; 44 Grand Est;
+52 Pays de la Loire; 53 Bretagne; 75 Nouvelle-Aquitaine; 76 Occitanie;
+84 Auvergne-Rhone-Alpes; and 93 Provence-Alpes-Cote d'Azur.
+
+The radar is a qualitative profile view. Changing spoke order changes polygon shape
+without changing any model error. Model selection must use the defined WAPE aggregation,
+paired comparison and gates, not visual polygon size. The regional heatmap and exported
+CSV provide more precise lookup.
+
+\clearpage
+\subsection{Three-dimensional profiles: categorical regions remain separate}
+\reportfigure{regional_3d}{1.0}{Observed and Regional Ridge forecast profiles at the
+fixed origin 10 January 2023, 00:00 UTC. The axes show horizon, categorical region code
+and demand in MW. Each region has separate lines; no interpolated surface is drawn
+between unrelated categorical regions.}{threeD}
+
+This view helps convey the scale of twelve simultaneous twenty-four-hour forecasts.
+Perspective and occlusion can make exact comparison difficult. A higher regional curve
+indicates higher demand, not necessarily worse accuracy. Use the two-dimensional
+observed-versus-forecast view for detailed timing and the error heatmap for comparison
+across regions of different sizes.
+
+\takeaway{Three-dimensional plots and radar charts are useful supporting views when
+their geometry is explained. They do not replace a common-cohort statistical comparison.}
+
+\clearpage
+\section{Source map and reproduction}
+\subsection{Canonical implementation references}
+The v2 protocol is \path{configs/regional_release_v2.yaml}. The principal implementation
+modules, relative to \path{src/powercast/v2/}, are:
+\begin{table}[!htbp]
+\centering
+\caption{Repository source map. The evidence snapshot includes content hashes.}
+\begin{tabularx}{\linewidth}{L{48mm}X}
+\toprule
+Module & Responsibility \\
+\midrule
+\path{data.py}, \path{sources.py} & Development loading, source provenance and strict aggregation. \\
+\path{features.py} & Two-hour feature availability and serving-context construction. \\
+\path{estimators.py} & Ridge, LightGBM and classical model adapters. \\
+\path{study.py} & Expanding folds, bounded tuning and saved predictions. \\
+\path{metrics.py} & Cohort-preserving metrics, bootstrap, intervals and peaks. \\
+\path{evidence.py}, \path{protocol.py} & Method freeze, protected evaluation and release gates. \\
+\path{registry.py}, \path{runtime.py} & Verified packages, observation vintages and storage. \\
+\path{worker.py}, \path{cli.py} & Scheduling, live execution and operational commands. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Original national specifications, notebooks and one-hour regional experiments remain
+separate historical work. The current v2 runbook is \path{docs/regional_release_v2.md}.
+The report does not modify those scientific or operational modules.
+
+\subsection{Companion files and reproducibility}
+The report source directory contains \path{main.tex}, \path{snapshot.tex},
+\path{build_figures.py}, vector/PNG figures, exported numerical evidence and a README.
+The JSON snapshot records its capture time, Git commit, trial status, source hashes
+and reconciliation outcomes. The read-only SQLite study export is captured in one
+transaction so the report does not mix completed-trial counts from different moments.
+
+Compile the included source with \code{latexmk -pdf main.tex}. Figures are already
+included, so compiling the report does not require access to raw demand or model
+artifacts. Regenerating figures requires the project environment and existing saved
+development artifacts; it must not be confused with rerunning model training.
+
+\note{The figure builder intentionally stops if a freeze already exists, because a
+later scientific state requires reviewing the narrative rather than silently producing
+a new PDF with obsolete status claims. The included figures preserve this snapshot.}
+
+\clearpage
+\begin{thebibliography}{9}
+\setlength{\itemsep}{10pt}
+\bibitem{repo}
+Powercast project. \emph{Regional release v2 protocol, implementation and development
+artifacts}. Repository commit \texttt{94751cb}, snapshot \SnapshotTime.
+Exact local source paths and SHA-256 checksums are included in
+\path{evidence/snapshot.json}.
+
+\bibitem{fppcv}
+Hyndman, R. J., and Athanasopoulos, G. \emph{Forecasting: Principles and Practice},
+3rd edition. Section 5.10, ``Time series cross-validation.'' OTexts.
+\url{https://otexts.com/fpp3/tscv.html}. Accessed 7 September 2026.
+
+\bibitem{ridge}
+scikit-learn developers. \emph{Ridge: linear least squares with L2 regularization}.
+Official API documentation.
+\url{https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html}.
+Accessed 7 September 2026. The project's installed versions are governed by its lockfile,
+not the version currently displayed on the documentation website.
+
+\bibitem{sarimax}
+statsmodels developers. \emph{SARIMAX: seasonal autoregressive integrated moving average
+with exogenous regressors}. Official API documentation.
+\url{https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.sarimax.SARIMAX.html}.
+Accessed 7 September 2026. This project uses the implementation without external
+regressors for its bounded classical candidates.
+
+\bibitem{lightgbm}
+LightGBM developers. \emph{Parameters}. Official documentation, including regression
+objectives, tree constraints and categorical features.
+\url{https://lightgbm.readthedocs.io/en/latest/Parameters.html}.
+Accessed 7 September 2026.
+\end{thebibliography}
+\end{document}

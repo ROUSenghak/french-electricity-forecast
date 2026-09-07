@@ -1,0 +1,306 @@
+{
+  "captured_at_utc": "2026-09-07T20:08:34.139278+00:00",
+  "git_commit": "94751cbb5789dcde974742ed0a43066b5eab78a9",
+  "freeze_present": false,
+  "protected_targets_read": false,
+  "raw_datasets_rebuilt": false,
+  "referenced_test_functions_resolved": [
+    "test_actual_retrieval_controls_interval_availability",
+    "test_concurrent_idempotency_and_multiregion_routing",
+    "test_download_retry_and_immutable_retrievals",
+    "test_dst_repeated_civil_hour_preserves_distinct_utc_observations",
+    "test_equal_region_scoring_and_failures_not_hidden",
+    "test_forecast_immutability_revisions_and_delayed_evaluation",
+    "test_future_placeholders_do_not_establish_freshness",
+    "test_hourly_aggregation_requires_complete_expected_slots",
+    "test_interval_score_independently_reconciles",
+    "test_known_spring_labels_are_quarantined_before_slot_validation",
+    "test_missing_prediction_not_hidden_by_missing_actual",
+    "test_packaging_compares_batch_and_serving_paths",
+    "test_quarter_hour_gaps_cannot_masquerade_as_half_hour_source",
+    "test_training_embargo_and_protected_gate",
+    "test_two_hour_information_contract"
+  ],
+  "schema_metadata": {
+    "artifacts/regional_release_v2/development_hourly.parquet": {
+      "rows": 736128,
+      "fields": [
+        {
+          "name": "region_code",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "target_ts_utc",
+          "type": "timestamp[ns, tz=UTC]",
+          "nullable": true
+        },
+        {
+          "name": "target_load_mw",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_hour_sin",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_hour_cos",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_day_of_year_sin",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_day_of_year_cos",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_is_weekend",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "target_is_public_holiday",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "target_is_school_holiday",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "target_is_dst",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "temperature_c",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "temperature_roll_24h_mean_at_t",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "temperature_roll_24h_min_at_t",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "temperature_roll_24h_max_at_t",
+          "type": "double",
+          "nullable": true
+        }
+      ],
+      "inspection": "Parquet metadata only; nullable is schema permission, not missing count"
+    },
+    "artifacts/regional_release_v2/features/h01.parquet": {
+      "rows": 736128,
+      "fields": [
+        {
+          "name": "region_code",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "target_ts_utc",
+          "type": "timestamp[ns, tz=UTC]",
+          "nullable": true
+        },
+        {
+          "name": "target_load_mw",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_hour_sin",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_hour_cos",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_day_of_year_sin",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_day_of_year_cos",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "target_is_weekend",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "target_is_public_holiday",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "target_is_school_holiday",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "target_is_dst",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "origin_ts_utc",
+          "type": "timestamp[ns, tz=UTC]",
+          "nullable": true
+        },
+        {
+          "name": "horizon_hours",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "year",
+          "type": "int32",
+          "nullable": true
+        },
+        {
+          "name": "load_latest_available_mw",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "load_origin_lag_24h_mw",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "load_origin_lag_168h_mw",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "load_target_lag_168h_mw",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "load_roll_24h_mean_mw",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "load_roll_168h_mean_mw",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "load_change_latest_vs_24h_mw",
+          "type": "double",
+          "nullable": true
+        },
+        {
+          "name": "input_eligible",
+          "type": "bool",
+          "nullable": true
+        },
+        {
+          "name": "eligible",
+          "type": "bool",
+          "nullable": true
+        }
+      ],
+      "inspection": "Parquet metadata only; nullable is schema permission, not missing count"
+    }
+  },
+  "legacy_pdf_sha256": "e6c15c812852eab990521002722b104bed8ce6de53dbc5dcebcf41e0562f06b3",
+  "sources_sha256": {
+    "docs/datasets/validation_layers.md": "d9643ec2205b2d33c7e1f111f6a2d07d41b2aa2d0f5cd757ae87ba9e8e848cba",
+    "configs/regional_release_v2.yaml": "ba216574a65684351cb5d4f75e47e2c5614e0877d1483b2d264c5a23606f93cc",
+    "artifacts/regional_release_v2/development_data.json": "c561c01e769a8b0fca7f25ef894e7f96beaf54a4d1c29f16ab67177410170ec1",
+    "reports/regional_release_v2/development_exploration.json": "492670f8917cb5c4b75d2e5cfeada74aac67eb1c3665d2fc96518c0d228a37f6",
+    "reports/regional_release_v2/historical_aggregation_reconciliation.json": "7521272d9519a087d3af2244d6751219f09374fabf6aa657ef08759a923b1bc9",
+    "src/powercast/v2/__init__.py": "5fa85ada9869a26c165d9352800c19d9bf25e7c053dc9e9575fc542aa78f34d5",
+    "src/powercast/v2/cli.py": "e91b5e5ee8584403d017c6f44a32d7e6f3335a67ad94e5f545b8e1c7ad02933a",
+    "src/powercast/v2/data.py": "cfabfe14c044e1339019d42021772b174e7c58c862eee73e9594c4229334b503",
+    "src/powercast/v2/estimators.py": "eecffc2c4173cd1bba20e39c0824960729cf35c164a356a31ef2e1fdd8a1766e",
+    "src/powercast/v2/evidence.py": "1e7d0c160b58ce2aab9b48dde7befd27a8877efa573ff234c6ec65350789bea5",
+    "src/powercast/v2/features.py": "4e708c411b079950b8462867e97d4f655aabfad8ef2617166bb8cbc64bb70b9f",
+    "src/powercast/v2/metrics.py": "9ed249fcac07526a84a56c686d6eee1147c0220f5bccdcbe19b3c58279ddb83f",
+    "src/powercast/v2/protocol.py": "5c904eeb841fc9f0c4a2f4d7d055c1e1ea29840d50e27325c7bb1cf27c26d605",
+    "src/powercast/v2/registry.py": "48d04faa8f700db9f7cb79b8c191a1b5841f8d06d301a48744571fc92b5d9a9e",
+    "src/powercast/v2/report.py": "419a0f7e0b6227a76bf38a4215055c0e0687d4f6d160b9f40aa2dc112c5ba1fb",
+    "src/powercast/v2/runtime.py": "be76d871206085297885be95af6413e86b1fd1fcf6ceb93e1e39554dfe7edb94",
+    "src/powercast/v2/sources.py": "1ffdbf7995cf71a013efbaa47dc2a8a5da5e54002cd23f70fd3cda506f67f507",
+    "src/powercast/v2/study.py": "8902e05322b98650067a4653cfd24dbeddc5bc47804490df5076d1722d7f06b7",
+    "src/powercast/v2/weather.py": "920ad916db64391008fd36a37651596122cd5180ed20d0c8cf4eb9f0bfbe870c",
+    "src/powercast/v2/worker.py": "2e4112136ce14c7f4f05b6113df220d0ae38f39f27d3625ca57fcc5dae8e62c3",
+    "tests/models/test_live_v2.py": "08668246404b48f8014385417e9f85bb7622ac36963c94c73d3172777693b57a",
+    "tests/models/test_release_execution_v2.py": "9eee4064b7becf5e481454a91cba5d9297582fdbb79be797f82b50faa2255306",
+    "tests/models/test_release_v2.py": "029aa6febf5860be70d6cce860c42082d73021aa1c1ed55610bc76f30a8aa77b"
+  },
+  "guide_pages": 12,
+  "appendix_pages": 25,
+  "total_pages": 37,
+  "guide_sections": [
+    {
+      "title": "How to use the four validation layers",
+      "page": 2
+    },
+    {
+      "title": "Layer 1: Schema and structure checks",
+      "page": 3
+    },
+    {
+      "title": "Layer 1: Feature and storage contracts",
+      "page": 4
+    },
+    {
+      "title": "Layer 2: Completeness and observation validity",
+      "page": 5
+    },
+    {
+      "title": "Layer 2: Provenance, freshness and quality evidence",
+      "page": 6
+    },
+    {
+      "title": "Layer 3: Information availability and training isolation",
+      "page": 7
+    },
+    {
+      "title": "Layer 3: Evaluation eligibility, calibration and parity",
+      "page": 8
+    },
+    {
+      "title": "Layer 4: Scientific pipeline validation gates",
+      "page": 9
+    },
+    {
+      "title": "Layer 4: Packaging and operational gates",
+      "page": 10
+    },
+    {
+      "title": "Evidence, commands and implementation gaps",
+      "page": 11
+    },
+    {
+      "title": "Learning examples and historical appendix",
+      "page": 12
+    }
+  ],
+  "legacy_page_content_preserved": true,
+  "legacy_annotations_count_preserved": true,
+  "output_pdf_sha256": "b49e6e698090223df177dab68ce9488550e988da72e29a0ee09467fe5680a5e9"
+}

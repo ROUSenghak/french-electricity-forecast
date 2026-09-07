@@ -1,0 +1,17 @@
+{
+  "alpha": 100,
+  "completed_at": "2026-09-07T08:08:28.262122+00:00",
+  "control_primary_wape_percent": 5.107460539709456,
+  "eligible_for_core_release": false,
+  "load_allowance_hours": 2,
+  "paired_95_ci": {
+    "block_days": 7,
+    "interpretation": "candidate minus reference; negative favours candidate",
+    "lower_pp": -0.040388440746468,
+    "repetitions": 1000,
+    "upper_pp": -0.007997945111257891
+  },
+  "scope": "separate lagged-weather challenger; matched training and evaluation rows",
+  "weather_delay_hours": 48,
+  "weather_primary_wape_percent": 5.0831806636431525
+}

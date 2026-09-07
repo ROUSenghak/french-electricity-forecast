@@ -1,0 +1,233 @@
+{
+  "verified_at_utc": "2026-09-07T19:35:24.729657+00:00",
+  "pdf_pages": 35,
+  "quantitative_figures": 14,
+  "tikz_diagrams": 4,
+  "latex_compilation": "passed; latexmk with pdfLaTeX / TeX Live 2024",
+  "latex_overfull_boxes": 0,
+  "latex_underfull_boxes": 0,
+  "unresolved_references": 0,
+  "rendering": "All 35 pages rendered with Poppler and visually inspected; detailed equation, search and comparison pages also inspected at full rendered size.",
+  "page_text_bounds": "No outer-margin outliers; no sparse orphan continuation pages.",
+  "primary_scores": "Independently reconciled for all 8 completed candidates to <1e-9 percentage points.",
+  "cohorts": "Common cohort hashes matched for all candidates; 72 reference region/hour grids independently verified exactly.",
+  "interval_checks": "72 direct as-of quantile reconciliations passed.",
+  "method_tests": {
+    "command": "python -m pytest tests/models/test_release_v2.py -q",
+    "passed": 15,
+    "warnings": 63,
+    "seconds": 5.45,
+    "warning_note": "Existing NumPy/pandas timedelta deprecation warnings; no test failures."
+  },
+  "lint": "ruff check passed for the report figure builder; formatted with ruff.",
+  "full_application_suite_rerun": false,
+  "forecasting_application_changed": false,
+  "protected_2024_targets_read": false,
+  "model_training_run_for_report": false,
+  "dependencies": {
+    "numpy": "2.5.2",
+    "pandas": "2.3.3",
+    "matplotlib": "3.11.1",
+    "scikit-learn": "1.9.0",
+    "statsmodels": "0.15.0",
+    "lightgbm": "4.7.0",
+    "optuna": "4.9.0"
+  },
+  "delivered_pdf_sha256": "567dbcbb118fa9069bcd2d45ed1efc72ca53b2b8f73a2fd6540ddd0a054bf522",
+  "main_tex_sha256": "09bf98275f4e8fd6e9a74dab5beb0bdc5b2ffe97304747c26b8389eb77e47e2a",
+  "figure_builder_sha256": "c3e07504d81ffa9af0967c598a6a9ab5b0baf02cd77f4267280ab00e7d7e8f24",
+  "figure_sha256": {
+    "demand_seasonality.pdf": "200ddbdfd032a7744575ab8d528708ec31f6cd29cd5eccf0171e3b9b830f91a5",
+    "forecast_example.pdf": "30a511399b899ec1b1fb888e44c0f1c2b5e8d5fd71e391a5964a2ef03b262e37",
+    "horizon_errors.pdf": "f8c5069ad81b2aa08dc8aec086901be8c2fdd739388e376eb95a11c259204e25",
+    "interval_diagnostic.pdf": "d0992253d7d717cb0e30c9c117dc15387e94fe8558bf71961fe3d3bf40599cec",
+    "lightgbm_search.pdf": "d08a7a6891ed46473224463dc147acea46ec26a9cecc803d0c39a7e67e0720e6",
+    "model_comparison.pdf": "afc15636c2e772eed1cc45e8ce9e471fa8729d90e97c28296d835fc5dc84ffa7",
+    "paired_comparison.pdf": "818241f2a6584defa98d0a91b08bf7f7813f653592d003dbeb3c5f0c1234c3f1",
+    "region_horizon.pdf": "8eab24e63ffe58516708bc5e2227a05f881c4a1c12f4117878eb2dca354c35e1",
+    "regional_3d.pdf": "b93397722a21e63ce4353270058850c197816b516df3ca2314eb23692d85cb86",
+    "regional_radar.pdf": "ac03ee2fd3b96172321e1b4d2d3262a1169b66207d1d30e6111be51078e0615d",
+    "residual_dependence.pdf": "a7cdb04498d37b921963dc97d80ed2486b144a211e52dc690f148fffd7dde645",
+    "residual_diagnostics.pdf": "b591b6f49713c44c74b55b87bc19f18c071faf7a3bd8e8cff985816c244f20b1",
+    "ridge_search.pdf": "fe810b7a6bf3bac9419303c97728f4bdb45b58cea6a4bb3674d35402652776ed",
+    "seasonal_errors.pdf": "5e369dd972144aa6a7aa08e9b22a68e13244d54a1a5a320c34fc49468a70b3f5"
+  },
+  "layout_pages": [
+    {
+      "page": 1,
+      "body_words": 122,
+      "first_words": "POWERCAST RESEARCH AND ENGINEERING REPORT Regional Electricity Demand Forecasting"
+    },
+    {
+      "page": 2,
+      "body_words": 1141,
+      "first_words": "Contents 1 Technical summary and reading guide The scientific"
+    },
+    {
+      "page": 3,
+      "body_words": 797,
+      "first_words": "10.2 Horizon and regional error structure . . ."
+    },
+    {
+      "page": 4,
+      "body_words": 311,
+      "first_words": "1 Technical summary and reading guide The canonical v2"
+    },
+    {
+      "page": 5,
+      "body_words": 196,
+      "first_words": "The scientific and operational lifecycle 1. Immutable source data"
+    },
+    {
+      "page": 6,
+      "body_words": 350,
+      "first_words": "2 Forecasting problem and mathematical notation 2.1 The target"
+    },
+    {
+      "page": 7,
+      "body_words": 410,
+      "first_words": "3 Data lineage, validation and hourly preprocessing 3.1 Source"
+    },
+    {
+      "page": 8,
+      "body_words": 338,
+      "first_words": "3.3 Daylight-saving time and missingness UTC identifies elapsed hours"
+    },
+    {
+      "page": 9,
+      "body_words": 312,
+      "first_words": "4 Information availability and leakage prevention 4.1 Observation time"
+    },
+    {
+      "page": 10,
+      "body_words": 356,
+      "first_words": "5 Feature engineering and declared feature selection 5.1 Calendar"
+    },
+    {
+      "page": 11,
+      "body_words": 363,
+      "first_words": "5.3 A concrete feature row Take region 11, origin"
+    },
+    {
+      "page": 12,
+      "body_words": 334,
+      "first_words": "6 Temporal experimental design and fitting isolation 6.1 Eligibility"
+    },
+    {
+      "page": 13,
+      "body_words": 283,
+      "first_words": "6.3 Direct multi-horizon learning For pooled Ridge or LightGBM,"
+    },
+    {
+      "page": 14,
+      "body_words": 366,
+      "first_words": "7 Candidate models: equations, assumptions and roles 7.1 Weekly"
+    },
+    {
+      "page": 15,
+      "body_words": 418,
+      "first_words": "7.4 ARIMA: autoregression, differencing and innovations Let \ud835\udc35 be"
+    },
+    {
+      "page": 16,
+      "body_words": 351,
+      "first_words": "7.6 LightGBM: nonlinear pooled boosting For each horizon, LightGBM"
+    },
+    {
+      "page": 17,
+      "body_words": 383,
+      "first_words": "8 Parameter tuning and computational scope 8.1 Screening and"
+    },
+    {
+      "page": 18,
+      "body_words": 256,
+      "first_words": "8.2 The unfinished LightGBM evidence 6.0 Completed trial Screening"
+    },
+    {
+      "page": 19,
+      "body_words": 337,
+      "first_words": "9 Evaluation metrics and their denominators 9.1 Point error"
+    },
+    {
+      "page": 20,
+      "body_words": 344,
+      "first_words": "9.3 Coverage and peak accuracy Let \u03a9 be the"
+    },
+    {
+      "page": 21,
+      "body_words": 263,
+      "first_words": "10 Development results and diagnostic interpretation 10.1 Absolute errors"
+    },
+    {
+      "page": 22,
+      "body_words": 191,
+      "first_words": "10.2 Horizon and regional error structure Mean region/year WAPE"
+    },
+    {
+      "page": 23,
+      "body_words": 170,
+      "first_words": "10.3 Seasonal variation and observed-versus-forecast curves Mean region/year WAPE"
+    },
+    {
+      "page": 24,
+      "body_words": 203,
+      "first_words": "10.4 Residual size, shape and temporal dependence Out-of-sample error"
+    },
+    {
+      "page": 25,
+      "body_words": 317,
+      "first_words": "10.5 Paired block comparisons For candidate \ud835\udc5a and reference"
+    },
+    {
+      "page": 26,
+      "body_words": 330,
+      "first_words": "11 Chronological prediction-interval calibration 11.1 Residual availability and the"
+    },
+    {
+      "page": 27,
+      "body_words": 257,
+      "first_words": "11.3 Calibration diagnostics and interval scoring 12000 Demand (MW)"
+    },
+    {
+      "page": 28,
+      "body_words": 330,
+      "first_words": "12 Method freeze, final evaluation and model selection 12.1"
+    },
+    {
+      "page": 29,
+      "body_words": 287,
+      "first_words": "13 Operational refit, packaging and live forecasting 13.1 A"
+    },
+    {
+      "page": 30,
+      "body_words": 368,
+      "first_words": "14 Verification, limitations and remaining work 14.1 Three separate"
+    },
+    {
+      "page": 31,
+      "body_words": 373,
+      "first_words": "14.4 Remaining sequence and useful research questions The remaining"
+    },
+    {
+      "page": 32,
+      "body_words": 173,
+      "first_words": "A Reading radar and three-dimensional forecast views A.1 Regional"
+    },
+    {
+      "page": 33,
+      "body_words": 164,
+      "first_words": "A.2 Three-dimensional profiles: categorical regions remain separate Observed Regional"
+    },
+    {
+      "page": 34,
+      "body_words": 267,
+      "first_words": "B Source map and reproduction B.1 Canonical implementation references"
+    },
+    {
+      "page": 35,
+      "body_words": 145,
+      "first_words": "References [1] Powercast project. Regional release v2 protocol, implementation"
+    }
+  ],
+  "standalone_source_bundle": "Extracted ZIP and compiled independently; extracted PDF text exactly matches delivered PDF."
+}

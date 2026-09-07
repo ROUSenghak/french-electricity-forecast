@@ -1,0 +1,4 @@
+# Isolated documentation environment; does not modify the forecasting environment.
+reportlab==5.0.1
+pypdf==6.18.0
+pyarrow==25.0.1

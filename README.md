@@ -11,6 +11,11 @@ shadow worker. Its [runbook and teaching notes](docs/regional_release_v2.md) exp
 pipeline and its current execution status. Existing one-hour experiments and serving replay
 remain historical evidence. A running study or passing software tests is not a model release.
 
+The [dataset validation guide](docs/datasets/validation_layers.md) organizes the current checks
+into schema/structure, data quality, ML-specific checks and pipeline gates. Its
+[PDF and build instructions](docs/datasets/README.md) preserve the dated dataset dictionary
+and distinguish enforced controls from proposed improvements.
+
 The dashboard now has **Live pilot** and **Regional release v2** workspaces alongside replay
 and the original regional explorer. Run `python scripts/run_control_tower.py --live-worker`
 in the configured platform environment. Live forecasts require a verified active package;
