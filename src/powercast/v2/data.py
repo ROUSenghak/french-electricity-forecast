@@ -118,6 +118,21 @@ def aggregate_raw(raw, *, start, end, cadence_minutes, retrieved_at=None, region
         observed_slots=("value_mw", "count"),
         invalid=("invalid", "any"),
     )
+    if "nature" in frame:
+
+        def source_status(values):
+            kinds = set(values)
+            if kinds == {"Données définitives"}:
+                return "definitive"
+            if kinds == {"Données consolidées"}:
+                return "consolidated"
+            if kinds == {"Données temps réel"}:
+                return "provisional"
+            return "mixed" if len(kinds) > 1 else "unknown"
+
+        result["source_status"] = grouped.nature.agg(source_status)
+    else:
+        result["source_status"] = "unknown"
     expected = 60 // cadence_minutes
     usable = result.rows.eq(expected) & result.observed_slots.eq(expected) & ~result.invalid
     if retrieved_at is not None:
@@ -129,6 +144,7 @@ def aggregate_raw(raw, *, start, end, cadence_minutes, retrieved_at=None, region
     )
     result.index = result.index.set_names(grid.names)
     result = result.reindex(grid).reset_index()
+    result["source_status"] = result.source_status.fillna("missing")
     result["source_cadence_minutes"] = cadence_minutes
     result["target_quality_status"] = np.where(result.target_load_mw.notna(), "complete", "missing")
     report = {
@@ -177,12 +193,25 @@ def prepare_development(output=ROOT):
     return frame
 
 
+def evaluation_history(hourly, year=2024):
+    # Earliest target -> earliest origin -> start of its complete rolling window.
+    lookback = max(protocol()["target"]["horizons"]) + 168 + 2 - 1
+    start = pd.Timestamp(f"{year}-01-01", tz="UTC") - pd.Timedelta(hours=lookback)
+    end = pd.Timestamp(f"{year}-01-01", tz="UTC")
+    return hourly.loc[hourly.target_ts_utc.ge(start) & hourly.target_ts_utc.lt(end)]
+
+
 def load_final_hourly(output=ROOT):
     require_freeze(output)  # This guard precedes every read of the protected source.
+    from powercast.v2.amendment import amendment, final_directory, validate_source_status
+
+    approved = amendment(output)
     source = Path("data/raw/rte_regional/eco2mix-regional-cons-def_20240101_20250101.csv")
     metadata = json.loads(source.with_suffix(".metadata.json").read_text())
     if sha256_file(source) != metadata["sha256"]:
         raise ValueError("Protected source checksum mismatch")
+    if approved and metadata["sha256"] != approved["source_sha256"]:
+        raise ValueError("Protected source differs from approved amendment")
     protected = output / "protected_2024"
     protected.mkdir(exist_ok=True)
     copy = protected / source.name
@@ -192,15 +221,31 @@ def load_final_hourly(output=ROOT):
     if sha256_file(copy) != metadata["sha256"]:
         raise ValueError("Protected evaluation copy changed")
     source = copy
+    destination = final_directory(output)
+    destination.mkdir(parents=True, exist_ok=True)
+    with (destination / "access_history.jsonl").open("a") as stream:
+        stream.write(
+            json.dumps(
+                {
+                    "opened_at": stamp(),
+                    "event": "before_protected_csv_read",
+                    "source_sha256": metadata["sha256"],
+                }
+            )
+            + "\n"
+        )
     raw = pd.read_csv(source, dtype={"code_insee_region": str})
-    if not raw.nature.eq("Données définitives").all():
-        raise ValueError("Final evaluation requires definitive labels")
+    validate_source_status(raw, approved)
     hourly, audit = aggregate_raw(
         raw, start="2024-01-01T00:00:00Z", end="2025-01-01T00:00:00Z", cadence_minutes=30
     )
+    if approved:
+        from powercast.v2.final_audit import quality_audit
+
+        audit = quality_audit(hourly, raw, audit, destination)
     calendar = pd.read_parquet("artifacts/calendar/calendar_day.parquet")
     hourly = attach_calendar(hourly[["region_code", "target_ts_utc", "target_load_mw"]], calendar)
-    history = prepare_development(output).loc[lambda x: x.target_ts_utc.ge("2023-12-24")]
+    history = evaluation_history(prepare_development(output))
     combined = (
         pd.concat([history, hourly], ignore_index=True)
         .sort_values(["region_code", "target_ts_utc"])

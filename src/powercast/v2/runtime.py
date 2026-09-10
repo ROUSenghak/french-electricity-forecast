@@ -61,6 +61,12 @@ class LiveStore:
                 CREATE TRIGGER IF NOT EXISTS observations_no_update BEFORE UPDATE ON observations
                     BEGIN SELECT RAISE(ABORT,'Observation vintages are immutable'); END;
             """)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(observations)")}
+            if "source_status" not in columns:
+                db.execute(
+                    "ALTER TABLE observations ADD COLUMN source_status TEXT NOT NULL "
+                    "DEFAULT 'unknown'"
+                )
 
     @contextmanager
     def connect(self):
@@ -101,12 +107,13 @@ class LiveStore:
                 int(r.source_cadence_minutes),
                 source_id,
                 source_kind,
+                str(getattr(r, "source_status", "unknown")),
             )
             for r in hourly.itertuples(index=False)
         ]
         with self.connect() as db:
             db.executemany(
-                "INSERT INTO observations VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING", values
+                "INSERT INTO observations VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING", values
             )
 
     def observations(self, start, end, *, asof, first=False):
@@ -137,6 +144,7 @@ class LiveStore:
                 "cadence",
                 "source_id",
                 "source_kind",
+                "source_status",
                 "rank",
             ],
         )
@@ -259,6 +267,9 @@ class LiveStore:
             row["load_age_hours"] = age
             row["status"] = "fresh" if age <= 2 else "stale"
         heartbeat = self.state("heartbeat")
+        from powercast.v2.pilot import pilot_evidence
+
+        pilot = pilot_evidence(self.path.parent, now, database=self.path)
         return {
             "mode": "live_shadow",
             "checked_at": now.isoformat(),
@@ -276,9 +287,10 @@ class LiveStore:
                 "required_days": 7,
                 "expected_region_origins": 2016,
                 "successful_last_seven_days": successful,
-                "availability": min(1, successful / 2016),
-                "observation_period_complete": elapsed >= 7,
+                "availability": pilot.get("availability_due_so_far"),
+                "observation_period_complete": pilot["seven_day_collection_complete"],
                 "seasonal_reliability_established": False,
+                "prospective_audit": pilot,
             },
         }
 

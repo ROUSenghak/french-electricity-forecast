@@ -1,6 +1,12 @@
-# Regional forecasting pipeline: academic report
+# Regional forecasting pipeline: historical academic report
 
-This LaTeX report explains the current regional v2 pipeline mathematically and pairs the
+This PDF preserves an earlier, incomplete-development snapshot. Its model leaderboard and
+execution statements are historical. Use the [current release index](../../../reports/regional_release_v2/index.html)
+and [amendment guide](../../source_quality_amendment.md) for the completed development selection,
+amended final evaluation and current pilot status. Do not use this PDF as a current release decision.
+
+
+This dated LaTeX report explains the regional v2 pipeline mathematically and pairs the
 method with saved development evidence. The PDF is a snapshot, not a final release decision.
 Read `evidence/snapshot.json` for the capture timestamp, Git commit and source checksums.
 

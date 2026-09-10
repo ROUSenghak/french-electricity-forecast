@@ -8,7 +8,12 @@ import streamlit as st
 
 from powercast.dashboard.charts import demand_chart, error_chart
 from powercast.dashboard.experiments import render_experiments
-from powercast.dashboard.live import render_live, render_release_research
+from powercast.dashboard.workspaces import (
+    historical_replay,
+    live_forecasts,
+    performance,
+    system_health,
+)
 
 API_URL = os.environ.get("POWERCAST_API_URL", "http://127.0.0.1:8000").rstrip("/")
 
@@ -38,20 +43,47 @@ def main():
     st.set_page_config(
         page_title="Powercast · Electricity control tower", page_icon="⚡", layout="wide"
     )
+    st.markdown(
+        "<style>.stMainBlockContainer{padding-top:2rem;padding-bottom:2rem}"
+        "h1{font-size:2rem!important}h2{font-size:1.5rem!important}</style>",
+        unsafe_allow_html=True,
+    )
     st.markdown("**POWERCAST / ELECTRICITY INTELLIGENCE**")
     st.title("Electricity consumption control tower")
-    workspace = st.sidebar.radio(
-        "Workspace", ["Serving replay", "Regional experiments", "Live pilot", "Regional release v2"]
+    pages = {
+        "live": "Live forecasts",
+        "replay": "Historical replay",
+        "performance": "Model performance",
+        "health": "System health",
+        "archive": "Research and archive",
+    }
+    requested = st.query_params.get("page", "live")
+    if "navigation" not in st.session_state:
+        st.session_state.navigation = requested if requested in pages else "live"
+    workspace = st.sidebar.radio("Workspace", list(pages), format_func=pages.get, key="navigation")
+    st.query_params["page"] = workspace
+    if workspace != "archive":
+        {
+            "live": live_forecasts,
+            "replay": historical_replay,
+            "performance": performance,
+            "health": system_health,
+        }[workspace](api)
+        return
+    st.info("Historical archive. These models do not generate the current live forecasts.")
+    archive = st.sidebar.radio(
+        "Archived workspace", ["Serving replay · Ridge", "Regional experiments"]
     )
-    if workspace == "Live pilot":
-        render_live(api)
-        return
-    if workspace == "Regional release v2":
-        render_release_research(api)
-        return
-    if workspace == "Regional experiments":
+    if archive == "Regional experiments":
         render_experiments(api)
         return
+    if not api("GET", "/capabilities")["legacy_replay"]:
+        st.warning("Legacy Ridge replay artifacts are unavailable. Live forecasts remain separate.")
+        return
+    render_ridge_replay()
+
+
+def render_ridge_replay():
     st.caption("Historical replay · Île-de-France · 24 hourly forecasts · Regional Ridge")
     catalog = api("GET", "/catalog")
     health = api("GET", "/health/ready")
@@ -227,7 +259,8 @@ The model was selected using development data; this replay is not an untouched f
 
 The baseline uses demand and calendar only. Weather remains a separately evaluated challenger.
 Population is not a predictor. Historical definitive observations are a proxy for the
-values available in real time. Protected 2024 targets remain outside this application.
+values available in real time. The original Ridge replay excludes 2024; the separate
+Historical replay page reads frozen 2024 evidence.
 
 **Try it:** hide actuals, inspect the predicted peak, then reveal actuals. Find the horizon
 with the largest error and compare it with MAE. Change the date, generate a new run, and

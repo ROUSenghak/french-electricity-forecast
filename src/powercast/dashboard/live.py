@@ -43,7 +43,7 @@ def forecast_figure(frame):
             connectgaps=False,
         )
     )
-    if "target_load_mw" in frame:
+    if "target_load_mw" in frame and frame.target_load_mw.notna().any():
         figure.add_trace(
             go.Scatter(
                 x=frame.target_ts_utc,
@@ -71,14 +71,19 @@ def select_region():
 def linked_map(api, frame, region, horizon, key):
     geography = api("GET", "/live/geography")
     figure = region_map(frame, geography, "prediction_mw", horizon, region, "Forecast demand")
-    event = st.plotly_chart(
-        figure, width="stretch", on_select="rerun", selection_mode="points", key=key
-    )
-    for point in event.selection.points:
-        custom = point.get("customdata")
-        if custom and str(custom[0]) in REGIONS and str(custom[0]) != region:
-            st.session_state.v2_region_next = str(custom[0])
-            st.rerun()
+    figure.update_layout(selectionrevision=region)
+
+    def selected():
+        # Only a new browser selection may change the region. Ordinary reruns
+        # must not consume a persistent old event after a dropdown change.
+        points = st.session_state[key]["selection"]["points"]
+        for point in points:
+            custom = point.get("customdata")
+            if custom and str(custom[0]) in REGIONS:
+                st.session_state.v2_region_next = str(custom[0])
+                break
+
+    st.plotly_chart(figure, width="stretch", on_select=selected, selection_mode="points", key=key)
 
 
 def render_live(api):
@@ -96,8 +101,11 @@ def render_live(api):
     evidence = health["seven_day_evidence"]
     columns = st.columns(3)
     columns[0].metric("Saved regional forecasts", health["saved_forecasts"])
-    columns[1].metric("Observed pilot days", f"{evidence['elapsed_days']:.2f} / 7")
-    columns[2].metric("Last 7 days · scheduled coverage", f"{100 * evidence['availability']:.1f}%")
+    columns[1].metric("Pilot window elapsed", f"{evidence['elapsed_days']:.2f} / 7")
+    coverage = evidence["availability"]
+    columns[2].metric(
+        "Scheduled jobs · due so far", f"{100 * coverage:.1f}%" if coverage is not None else "—"
+    )
     st.caption(
         "The seven-day denominator is 12 regions × 24 origins × 7 days. "
         "A partial startup week remains partial. "
@@ -163,14 +171,33 @@ def render_live(api):
     st.caption(f"Worker heartbeat: {health['worker_heartbeat'] or 'not started'}")
 
 
-def render_release_research(api):
+def render_release_research(api, stage=None):
     st.caption("Regional v2 research · two-hour availability · all regions weighted equally")
     catalog = api("GET", "/live/research/catalog")
-    mode = st.sidebar.radio("Evidence stage", ["Development 2021–2023", "Final evaluation 2024"])
+    mode = stage or st.sidebar.radio(
+        "Evidence stage", ["Development 2021–2023", "Final evaluation 2024"]
+    )
     final = mode == "Final evaluation 2024"
     if final:
         if not catalog["final_evaluation"]:
-            st.info("2024 remains protected until the complete method is frozen and evaluated.")
+            failure = catalog.get("final_preflight_failure")
+            if catalog.get("amendment"):
+                current = catalog.get("current_status", {})
+                st.info(current.get("status", "Amended final evaluation pending"))
+                st.caption("Original freeze and failed attempt preserved. No final score yet.")
+                if current.get("fit_progress"):
+                    st.json(current["fit_progress"], expanded=False)
+                with st.expander("Data audit and source-quality amendment"):
+                    st.json(current.get("data_audit"))
+                    st.json(catalog["amendment"])
+            elif failure:
+                st.error("Final evaluation stopped at source validation. No final scores exist.")
+                st.write(failure["reason"])
+                st.caption("The frozen method is preserved. Operational release remains pending.")
+            elif catalog.get("frozen"):
+                st.info("The method is frozen. Final evaluation has not completed.")
+            else:
+                st.info("2024 remains protected until the complete method is frozen and evaluated.")
             return
         decision = catalog["final_evaluation"]
         st.json(decision, expanded=False)
@@ -179,6 +206,23 @@ def render_release_research(api):
     else:
         year = st.sidebar.selectbox("Development curve year", [2021, 2022, 2023], index=2)
         search = api("GET", "/live/research/search")
+        status = search.get("study_status", {})
+        state = status.get("state", "unknown")
+        if state in {"interrupted", "failed"}:
+            st.warning(
+                f"Pipeline stage {status.get('stage', 'unknown')} stopped or was interrupted. "
+                "Completed development results remain available."
+            )
+        elif state == "running":
+            st.caption(
+                f"Active training process · heartbeat {status.get('heartbeat_at', 'pending')} "
+                f"· trial {status.get('trial', 'pending')} "
+                f"· horizon {status.get('horizon', 'pending')}"
+            )
+        st.caption(
+            f"Development evidence: {search.get('development_status', 'report_pending')}. "
+            "Development comparisons are exploratory; final evaluation is separate."
+        )
         progress = pd.DataFrame(search["lightgbm_progress"])
         if len(progress):
             completed = int(progress.state.eq("COMPLETE").sum())
@@ -240,9 +284,7 @@ def render_release_research(api):
             st.plotly_chart(plot, width="stretch")
         candidates = [c["name"] for c in catalog["candidates"]]
         if not candidates:
-            st.info(
-                "The bounded study is running. Completed full-horizon candidates will appear here."
-            )
+            st.info("No completed candidate is available yet. Check the study status above.")
             return
         candidate = st.sidebar.selectbox("Completed candidate", candidates)
     if "v2_region_next" in st.session_state:

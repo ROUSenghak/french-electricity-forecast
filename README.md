@@ -1,5 +1,18 @@
 # French Electricity Demand Forecasting Platform
 
+Open the **[control tower guide](docs/control_tower.md)** for the current interface and startup
+commands. The dashboard defaults to **Live forecasts** using the active LightGBM release.
+Historical replay reads saved 2024 predictions; Ridge remains a matched reference and archive.
+
+- [Model guide and teaching notes](docs/control_tower_model_guide.md)
+- [Current status and final evidence](reports/regional_release_v2/index.html)
+- [Repository and artifact map](docs/repository_map.md)
+- [Consolidation plan](docs/control_tower_consolidation_plan.md)
+- [Source-quality amendment](docs/source_quality_amendment.md)
+
+The local shadow pilot is collecting prospective evidence. Historical scores do not establish
+live or seasonal reliability; use timestamped status rather than this document for progress.
+
 A reproducible project for forecasting metropolitan French electricity demand over the
 next 24 elapsed hours. The methodological contract lives in
 [`PROJECT_SPEC.md`](PROJECT_SPEC.md).
@@ -11,13 +24,20 @@ shadow worker. Its [runbook and teaching notes](docs/regional_release_v2.md) exp
 pipeline and its current execution status. Existing one-hour experiments and serving replay
 remain historical evidence. A running study or passing software tests is not a model release.
 
+[Development recovery and model selection](docs/development_model_selection.md) documents the
+resumable LightGBM study and visual comparison report. The pipeline runner stops for development
+review by default; `--through release` explicitly includes protected testing and shadow activation.
+
+[Final evaluation and pilot runbook](docs/final_evaluation_and_pilot.md) describes the completed
+development review, resumable frozen fits, evaluation-only checkpoint and explicit worker startup.
+
 The [dataset validation guide](docs/datasets/validation_layers.md) organizes the current checks
 into schema/structure, data quality, ML-specific checks and pipeline gates. Its
 [PDF and build instructions](docs/datasets/README.md) preserve the dated dataset dictionary
 and distinguish enforced controls from proposed improvements.
 
-The dashboard now has **Live pilot** and **Regional release v2** workspaces alongside replay
-and the original regional explorer. Run `python scripts/run_control_tower.py --live-worker`
+The dashboard has **Live forecasts**, **Historical replay**, **Model performance**,
+**System health**, and **Research and archive** workspaces. Run `python scripts/run_control_tower.py --live-worker`
 in the configured platform environment. Live forecasts require a verified active package;
 pending releases and missed jobs are shown explicitly.
 

@@ -13,8 +13,10 @@ import numpy as np
 import pandas as pd
 
 from powercast.data.manifest import sha256_file, write_json_atomic
+from powercast.v2.amendment import NAME, final_directory
 from powercast.v2.evidence import fit_specification, predict_package
 from powercast.v2.features import FEATURES, build_features, origin_features
+from powercast.v2.metrics import add_intervals
 from powercast.v2.protocol import ROOT, protocol, require_freeze, stamp
 from powercast.v2.runtime import identity, runtime_path
 
@@ -101,7 +103,9 @@ def package_release(
         and pd.Timestamp(calibration_audit["fit_cutoff"]) > calibration.origin_ts_utc.min()
     ):
         raise ValueError("Calibration model was fitted after its earliest forecast origin")
-    decision = json.loads((output / "final_2024/decision.json").read_text())
+    decision = json.loads((final_directory(output) / "decision.json").read_text())
+    if status is not None and status not in {decision["status"], "experimental_shadow"}:
+        raise ValueError("A package cannot override a failed scientific release decision")
     directory = root / "registry/releases"
     directory.mkdir(parents=True, exist_ok=True)
     staging = directory / (".staging-" + next(tempfile._get_candidate_names()))
@@ -136,9 +140,37 @@ def package_release(
         reference_hourly.to_parquet(staging / "reference_hourly.parquet", index=False)
         calibration.to_parquet(staging / "calibration.parquet", index=False)
         write_json_atomic(calibration_audit, staging / "calibration_provenance.json")
+        readiness = add_intervals(expected, calibration)
+        available = readiness.lower_mw.notna() & readiness.upper_mw.notna()
+        write_json_atomic(
+            {
+                "reference_origin": pd.Timestamp(reference_origin).isoformat(),
+                "region_horizon_pairs": len(readiness),
+                "pairs_with_intervals": int(available.sum()),
+                "pairs_without_intervals": int((~available).sum()),
+                "counts": readiness[["region_code", "horizon_hours", "calibration_count"]].to_dict(
+                    "records"
+                ),
+                "unavailable_intervals_are_not_filled": True,
+            },
+            staging / "calibration_readiness.json",
+        )
         shutil.copy2(output / "freeze.json", staging / "freeze.json")
         shutil.copy2(output / "protocol.json", staging / "protocol.json")
-        shutil.copy2(output / "final_2024/decision.json", staging / "decision.json")
+        shutil.copy2(final_directory(output) / "decision.json", staging / "decision.json")
+        if (output / NAME).exists():
+            shutil.copy2(output / NAME, staging / NAME)
+            shutil.copytree(
+                output / "original_freeze_snapshot", staging / "original_freeze_snapshot"
+            )
+            if (output / "amendment_history").exists():
+                shutil.copytree(output / "amendment_history", staging / "amendment_history")
+            prior = staging / "final_2024"
+            prior.mkdir()
+            for name in ["preflight_failure.json", "access_history.jsonl"]:
+                shutil.copy2(output / "final_2024" / name, prior / name)
+            for name in ["data_audit.json", "sensitivity.json"]:
+                shutil.copy2(final_directory(output) / name, staging / name)
         if (root / "operational_hourly.json").exists():
             shutil.copy2(root / "operational_hourly.json", staging / "training_data.json")
         manifest = {
@@ -156,7 +188,11 @@ def package_release(
                 name: importlib.metadata.version(name)
                 for name in ["numpy", "pandas", "scikit-learn", "statsmodels", "lightgbm", "joblib"]
             },
-            "files": {p.name: sha256_file(p) for p in sorted(staging.iterdir())},
+            "files": {
+                str(p.relative_to(staging)): sha256_file(p)
+                for p in sorted(staging.rglob("*"))
+                if p.is_file()
+            },
             "serving_code_sha256": {
                 name: sha256_file(Path(importlib.util.find_spec(name).origin))
                 for name in [

@@ -8,9 +8,14 @@ Existing one-hour research artifacts and replay bundles remain unchanged.
 
 - Protocol: declared before new experiments.
 - Data, features, metrics and initial leakage checks: implemented and tested.
-- Model study: running on native Apple Silicon; inspect `artifacts/regional_release_v2`.
-- Freeze, final evaluation and operational refit: gated on the complete development study.
-- Live worker, API and dashboard: implemented; initial operational collection has started.
+- Development study: 40 completed trials and all 216 finalist fits; comparison ready for review.
+- Freeze, final evaluation and operational refit: see the
+  [final-stage runbook](final_evaluation_and_pilot.md) and durable pipeline status for execution.
+- The original September 9 preflight failure is preserved. The linked
+  [source-quality amendment](source_quality_amendment.md) allows the documented boundary records.
+  See the [current evidence index](../reports/regional_release_v2/index.html) for execution status.
+- Live worker, API and dashboard: implemented. Actual pilot activation and collection are
+  reported from the registry and scheduled-job records, not assumed from implementation.
 - Seven-day observation: incomplete; no seasonal reliability claim.
 
 Seven-day evidence requires actual elapsed operation. Synthetic tests or historical
@@ -152,8 +157,12 @@ python -m powercast.v2.cli activate RELEASE_ID
 python scripts/run_control_tower.py --live-worker
 ```
 
-`scripts/run_regional_release_v2.py` resumes these stages, writes status and stage logs, and
-performs the explicitly requested initial shadow activation after evaluation and packaging.
+`scripts/run_regional_release_v2.py` resumes development, writes status and stage logs, and
+stops at a comparison report by default. See [recovery and selection](development_model_selection.md).
+Use `--recover-interrupted` to back up and retry abandoned trials after checking legacy processes.
+`--through evaluation` stops after the final evaluation/model card. `--through release` also
+packages and activates the initial shadow release. `--resume-release` verifies an existing freeze
+and skips development tuning; `--start-pilot` actually starts the worker after release activation.
 It does not enable future automatic model promotion. Do not start a second study or worker
 while one is running. The worker holds a single-host lock. If the worker already runs separately,
 start the dashboard/API without `--live-worker`.

@@ -76,17 +76,35 @@ class Worker:
             _, audit = fetch_demand(root=self.root)
             self.store.attempt(now.floor("h"), "source", "ingested", json.dumps(audit))
             self.store.evaluate()
+            self.store.state("last_successful_fetch_hour", now.floor("h").isoformat())
         except Exception as exc:
             self.store.attempt(now.floor("h"), "source", "ingest_failed", str(exc))
-        if self.store.state("weather_date") != str(now.date()):
+            return
+        if (
+            self.store.state("revision_date") != str(now.date())
+            and self.store.state("last_successful_fetch_hour") == now.floor("h").isoformat()
+        ):
+            self.store.state("revision_date", str(now.date()))
             try:
-                archive_weather(self.root)
-                prepare_calendar(self.root)
-                self.store.state("weather_date", str(now.date()))
-            except Exception as exc:
-                self.store.attempt(
-                    now.floor("h"), "source", "challenger_or_calendar_failed", str(exc)
+                fetch_demand(
+                    start=now.floor("D") - pd.Timedelta(days=60),
+                    end=now.floor("h"),
+                    consolidated=True,
+                    root=self.root,
                 )
+                self.store.evaluate()
+            except Exception as exc:
+                self.store.attempt(now.floor("h"), "source", "revision_fetch_failed", str(exc))
+        for key, refresh in [
+            ("calendar_date", prepare_calendar),
+            ("weather_date", archive_weather),
+        ]:
+            if self.store.state(key) != str(now.date()):
+                self.store.state(key, str(now.date()))
+                try:
+                    refresh(self.root)
+                except Exception as exc:
+                    self.store.attempt(now.floor("h"), "source", key + "_failed", str(exc))
 
     def issue(self, issue, *, now=None):
         issue = origin(issue)

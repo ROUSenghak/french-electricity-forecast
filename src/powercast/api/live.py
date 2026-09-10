@@ -7,8 +7,12 @@ from pathlib import Path
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 
+from powercast.api.exploration import final_source
+from powercast.v2.amendment import NAME, final_directory
 from powercast.v2.protocol import ROOT, origin
+from powercast.v2.recovery import study_status
 from powercast.v2.registry import active_release
+from powercast.v2.reporting import snapshot
 from powercast.v2.runtime import LiveStore, records
 
 
@@ -58,13 +62,23 @@ def live_router(
         for path in sorted((evidence / "predictions").glob("*/manifest.json")):
             value = json.loads(path.read_text())
             manifests.append({"name": path.parent.name, **value})
-        final = evidence / "final_2024/decision.json"
+        final = final_directory(evidence) / "decision.json"
+        failure = evidence / "final_2024/preflight_failure.json"
+        approval = evidence / NAME
         return {
             "protocol": "regional_release_v2",
             "availability_hours": 2,
             "development_years": [2021, 2022, 2023],
             "candidates": manifests,
             "final_evaluation": json.loads(final.read_text()) if final.exists() else None,
+            "final_preflight_failure": json.loads(failure.read_text())
+            if failure.exists() and not approval.exists()
+            else None,
+            "historical_preflight_failure": json.loads(failure.read_text())
+            if failure.exists()
+            else None,
+            "amendment": json.loads(approval.read_text()) if approval.exists() else None,
+            "current_status": snapshot(evidence, root),
             "frozen": (evidence / "freeze.json").exists(),
         }
 
@@ -73,6 +87,7 @@ def live_router(
         ridge = evidence / "ridge_trials.json"
         lightgbm = evidence / "lightgbm_trials.csv"
         freeze = evidence / "freeze.json"
+        comparison = evidence / "development_comparison.json"
         progress = []
         database = evidence / "optuna.sqlite3"
         if database.exists():
@@ -89,7 +104,15 @@ def live_router(
             "lightgbm_progress": progress,
             "ridge": json.loads(ridge.read_text()) if ridge.exists() else [],
             "lightgbm": records(pd.read_csv(lightgbm)) if lightgbm.exists() else [],
-            "comparisons": json.loads(freeze.read_text())["comparisons"] if freeze.exists() else [],
+            "comparisons": json.loads(freeze.read_text())["comparisons"]
+            if freeze.exists()
+            else json.loads(comparison.read_text())["comparisons"]
+            if comparison.exists()
+            else [],
+            "study_status": study_status(evidence),
+            "development_status": json.loads(comparison.read_text())["status"]
+            if comparison.exists()
+            else "report_pending",
         }
 
     @router.get("/research/curve")
@@ -105,10 +128,10 @@ def live_router(
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         if year == 2024:
-            decision = evidence / "final_2024/decision.json"
+            decision = final_directory(evidence) / "decision.json"
             if not decision.exists() or candidate != json.loads(decision.read_text())["selected"]:
                 raise HTTPException(404, "Final evidence is unavailable for this candidate")
-            paths = [evidence / "final_2024/chosen/predictions.parquet"]
+            paths = [final_directory(evidence) / "chosen/predictions.parquet"]
         else:
             paths = sorted((evidence / "predictions" / candidate).glob(f"{year}_h*.parquet"))
         if not paths:
@@ -119,6 +142,17 @@ def live_router(
         )
         return records(rows)
 
+    def final_role(candidate):
+        path = final_directory(evidence) / "decision.json"
+        if not path.exists():
+            raise HTTPException(404, "Final evaluation unavailable")
+        decision = json.loads(path.read_text())
+        if candidate == decision["selected"]:
+            return "chosen"
+        if candidate == "regional_ridge":
+            return "reference"
+        raise HTTPException(404, "Unknown final model candidate")
+
     @router.get("/research/diagnostics")
     def diagnostic(
         candidate: str,
@@ -127,7 +161,11 @@ def live_router(
         ),
         final: bool = False,
     ):
-        base = evidence / "final_2024/chosen" if final else evidence / "diagnostics" / candidate
+        base = (
+            final_source(evidence, final_role(candidate))[0].parent
+            if final
+            else evidence / "diagnostics" / candidate
+        )
         if not final and candidate not in {
             p.name for p in (evidence / "predictions").glob("*") if p.is_dir()
         }:
@@ -151,9 +189,15 @@ def live_router(
         ),
         final: bool = False,
     ):
-        if candidate not in {p.name for p in (evidence / "predictions").glob("*") if p.is_dir()}:
+        if not final and candidate not in {
+            p.name for p in (evidence / "predictions").glob("*") if p.is_dir()
+        }:
             raise HTTPException(404, "Unknown candidate")
-        base = evidence / "final_2024/chosen" if final else evidence / "diagnostics" / candidate
+        base = (
+            final_source(evidence, final_role(candidate))[0].parent
+            if final
+            else evidence / "diagnostics" / candidate
+        )
         path = base / f"{kind}.csv"
         return records(pd.read_csv(path, dtype={"region_code": str})) if path.exists() else []
 

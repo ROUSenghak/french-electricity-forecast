@@ -1,5 +1,11 @@
 # How to use the four validation layers
 
+For current execution and the audited 2024 boundary exception, see the
+[source-quality amendment](../source_quality_amendment.md) and
+[current evidence index](../../reports/regional_release_v2/index.html).
+The original definitive-only failure remains a historical audit record.
+
+
 This guide updates the dataset reference for the current **regional release v2**. It documents the existing Python implementation and identifies gaps without changing model code, thresholds, raw observations or experiment results. The national specification and earlier one-hour regional experiments remain separate contracts.
 
 The regional task forecasts twelve configured regions at hourly UTC origins, for horizons +1 through +24, using mean hourly demand in MW. Demand inputs must be available through **origin minus two hours**. Development uses 2017–2023; validation years are 2021, 2022 and 2023. The v2 final-evaluation loader requires a method freeze before accessing regional 2024 targets.

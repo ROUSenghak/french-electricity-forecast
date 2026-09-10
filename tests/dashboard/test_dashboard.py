@@ -28,7 +28,9 @@ def test_real_replay_dashboard(tmp_path, monkeypatch):
         monkeypatch.setattr(httpx, "request", transport)
         app = AppTest.from_file(
             Path("src/powercast/dashboard/app.py").resolve(), default_timeout=30
-        ).run()
+        )
+        app.query_params["page"] = "archive"
+        app.run()
         assert not app.exception
         assert len(app.get("plotly_chart")) == 2
         assert len(app.dataframe) >= 2

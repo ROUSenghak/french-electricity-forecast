@@ -1,249 +1,163 @@
-# Electricity consumption control tower — baseline
+# Powercast control tower
 
-The linked [regional experiment explorer](regional_explorer.md) adds a France map,
-forecast/observation series, target-hour slider and error grid for the existing 12-region
-benchmark. It is a historical evidence workspace; the serving pipeline below continues
-to generate and save Île-de-France forecasts.
+Powercast forecasts mean hourly electricity demand in MW for 12 French regions, at horizons
++1 through +24. The local shadow worker uses the active **LightGBM** release. It records
+predictions for observation and evaluation; it does not control the electricity system.
 
-This is a local, working historical replay platform for Île-de-France. It connects the
-existing regional Ridge bundle to a FastAPI service, a persistent run store, and a Streamlit
-dashboard. It does not retrain the model during a request. It does not forecast live demand.
+Open <http://127.0.0.1:8501> when the interface is running. The separate
+[current status report](../reports/regional_release_v2/index.html) shows pipeline evidence.
+The [model guide](control_tower_model_guide.md) explains model identities and scores.
+The [verification record](control_tower_consolidation_verification.md) lists implemented changes,
+executed checks and environmental limits.
 
-See [the next-release plan](control_tower_next_release.md) for staged improvements,
-acceptance tests, and the storage-failure case identified during the follow-up review.
+## Workspaces
 
-## Start here
+| Page | Question it answers | Data used |
+| --- | --- | --- |
+| Live forecasts | What is the current forecast? | Saved worker forecasts and observation vintages |
+| Historical replay | How did the selected method forecast 2024? | Frozen final predictions; optional matched Ridge overlay |
+| Model performance | How accurate is it, and why was it selected? | Separate final, development and prospective live evidence |
+| System health | Is it running and where is attention needed? | Worker heartbeat, source age, job attempts and pilot denominators |
+| Research and archive | What did earlier experiments demonstrate? | Original Ridge replay and historical regional experiments |
 
-From the repository root:
+Live forecasts is the default. Direct links use `?page=live`, `replay`, `performance`, `health`
+or `archive`. In live mode, following latest means the **current scheduled origin**, not the most
+recent success. Missing regions remain visibly missing. Turn off “Follow latest scheduled origin”
+and choose a saved day/hour to revisit an earlier forecast. Refresh does not rewrite it.
 
-```bash
-uv sync --locked --extra platform
-uv run --extra platform python scripts/run_control_tower.py
+The origin is when the forecast was issued; the target is the hour it predicts. UTC remains the
+storage/query timezone. The display can use Europe/Paris. Observe the UTC offset around daylight
+saving transitions. Actuals can be shown as first available or latest available revisions; the
+refresh timestamp defines what was known to the display. Future or immature actuals remain absent.
+
+Historical replay does not run today's operational model against old dates. It reads stored
+out-of-sample predictions. Year-boundary curves can be partial because the final evaluation is
+bounded by **target year 2024**, not a fixed list of origin dates. The annual evidence stays intact.
+
+## Start the interface
+
+From the repository root, use Python 3.12 with the locked platform dependencies:
+
+```sh
+uv sync --locked --extra platform --extra training
+uv run python scripts/run_control_tower.py
 ```
 
-Open <http://127.0.0.1:8501>. API documentation is at <http://127.0.0.1:8000/docs>.
-Ctrl+C in the launcher terminal stops both services. The launcher refuses occupied ports.
-On the current Mac the verified native environment can also run:
+On the configured Mac, the existing native environment is:
 
-```bash
-/private/tmp/powercast-classical-native/bin/python scripts/run_control_tower.py
+```sh
+'/Users/macbookair/Library/Application Support/Powercast/venv/bin/python' scripts/run_control_tower.py
 ```
 
-The local bundle and replay snapshot were prepared during implementation. Generated files
-are ignored by Git; a fresh checkout needs the same verified data artifacts. If the bundle
-is absent, follow [the Ridge replay guide](regional_ridge_replay.md) to reproduce it.
-With that bundle and the original development inputs available, prepare the compact snapshot:
+The launcher starts the API on port 8000 and dashboard on 8501; it rejects occupied ports.
+It waits for `/health/application`. Optional Ridge replay artifacts are not required for the
+interface to start. `/health/ready` remains the legacy replay readiness check for compatibility.
+`/capabilities` lists installed workspaces/assets; `/live/catalog` verifies the active package;
+`/live/health` reports worker and data health. These endpoints answer different questions.
 
-```bash
-uv run --extra platform python -m powercast.serving.replay_data
+For a new worker installation, first provision and verify the intended release and live inputs
+using [the regional runbook](regional_release_v2.md). To run a prepared worker:
+
+```sh
+uv run python -m powercast.v2.cli worker
 ```
 
-Preparation reuses the existing regional loader, verifies source checksums against the
-bundle, and retains demand and calendar columns only. The loader also reads the existing
-weather/population dependencies while building the original research frame; neither is
-a predictor in this serving baseline. Raw regional 2024 is not opened. Existing snapshot
-directories are never overwritten; use `--output` for a new one.
+Starting the interface does not create another worker. `--live-worker` optionally starts one if
+its runtime lock is free; otherwise the existing worker is retained. Do not start a second
+training pipeline just to open the dashboard.
 
-The prepared real snapshot has 8,568 eligible hourly origins from 1 January to 30 December
-2023. Origins require 168 consecutive observed historical hours and 24 target-calendar
-hours within the validation period. Missing historical demand excludes an origin; missing
-future actuals do not prevent prediction and are excluded from scoring with coverage shown.
+## Reports independent of training
 
-## What to try
+```sh
+uv run python scripts/refresh_control_tower_reports.py --once
+uv run python scripts/refresh_control_tower_reports.py
+```
 
-1. Open the default 10 January 2023, 00:00 UTC forecast. Inspect the expected peak.
-2. Hide actuals. This shows only the observations available before issuance and the forecast.
-3. Reveal actuals. Compare the forecast line with demand, then inspect signed hourly errors.
-4. Change the hour and press **Generate forecast**. The displayed title always identifies
-   the saved forecast being shown; changing a control alone does not change the run.
-5. Open **Saved runs & health**, select the earlier run, and reopen it. Restart the API:
-   the run remains available. Download the hourly values from the explorer's expander.
+The second command refreshes every 30 seconds with a single-reporter lock. Use one reporting
+owner: retire the training runner's report-refresh loop after release handoff; keep its worker
+running. JSON/HTML writes are atomic and serialized. A stopped reporter leaves a timestamp and
+stale-age warning, not an implication that the displayed data is current.
 
-**Exercise:** identify the hour with the largest absolute error. Explain why that error can
-be much larger than MAE, and why bias can be close to zero while MAE remains large.
+`POWERCAST_DASHBOARD_URL` controls the report's dashboard link. Its local default is
+`http://127.0.0.1:8501`; set an address appropriate to the reader when hosting elsewhere.
+The report is technical evidence, while the dashboard is the interactive user interface.
 
-## Architecture and learning map
+## Stop, restart and recovery
+
+- Ctrl+C or SIGTERM to the interface launcher stops its own API/UI children. A pre-existing
+  independent worker continues. If the launcher started a worker itself, it owns that child too.
+- Ctrl+C or SIGTERM to the worker requests shutdown. On restart, existing storage and the
+  single-worker lock prevent duplicate forecasts. Missed origins must be recorded, never
+  reconstructed using newly retrieved inputs.
+- Restart the report watcher independently. Refreshing reports does not require model training.
+- A suspended training process can resume from memory only while the original process survives.
+  After reboot, resume from verified checkpoints instead. A changed data snapshot or fit cutoff
+  can invalidate old checkpoint reuse; never force incompatible artifacts together.
+- Keep the Mac online and awake for continuous local forecasting. Sleeping or unavailable source
+  hours count against operational availability. There is no installed boot-time service manager;
+  after reboot start the documented processes and check their health.
+
+Before changing runtime storage, use SQLite backup rather than copying a live WAL database:
+
+```sh
+uv run python -m powercast.v2.cli backup /absolute/path/new-backup.sqlite3
+uv run python -m powercast.v2.cli restore /absolute/path/new-backup.sqlite3 /absolute/path/new-restored.sqlite3
+```
+
+Both destinations must be new. Restore into an isolated location first. Stop services before a
+planned switch of the configured runtime. Verify saved payloads and integrity before restarting.
+The active-release registry supports rollback only when a verified previous release exists:
+
+```sh
+uv run python -m powercast.v2.cli rollback
+```
+
+Do not interpret failure of a historical attempt as current failure. Compare its timestamp with
+later successful attempts and the current heartbeat. Demand fetch, revision refresh and optional
+weather collection have separate effects. A healthy HTTP server does not prove fresh inputs or
+successful hourly forecasts.
+
+## Storage, architecture and portability
 
 ```mermaid
 flowchart LR
-    R[Verified development sources] --> P[One-time replay preparation]
-    P --> D[Immutable hourly snapshot]
-    M[Existing 24 Ridge pipelines] --> A[FastAPI]
-    D --> A
-    A --> S[SQLite saved runs]
-    A --> V[Streamlit and Plotly]
-    S --> V
+    D[Timestamped source snapshots] --> W[Hourly worker]
+    M[Verified active LightGBM package] --> W
+    W --> F[Immutable saved forecasts]
+    D --> O[Observation vintages]
+    F --> E[Delayed evaluations]
+    O --> E
+    F --> A[Read-only live exploration API]
+    E --> A
+    H[Frozen 2024 evidence] --> R[Read-only historical replay API]
+    A --> U[Streamlit control tower]
+    R --> U
+    S[Worker state and job attempts] --> P[Health and status reports]
 ```
 
-| File | Responsibility | Concept to learn |
-| --- | --- | --- |
-| `serving/replay_data.py` | Build and validate a compact snapshot | Separate preparation from serving |
-| `api/app.py` | Validate requests, predict, record runs and serve results | API contracts, readiness, persistence |
-| `dashboard/app.py` | Controls, views, API requests and error states | UI state versus saved domain data |
-| `dashboard/charts.py` | Charts for one forecast vintage | Consistent chart/metric scope |
-| `scripts/run_control_tower.py` | Start and stop local services | Process lifecycle |
-| `Dockerfile`, `compose.yaml` | Package two services with a persistent volume | Reproducible environments |
+Runtime defaults to `~/Library/Application Support/Powercast/runtime` on macOS and
+`~/.local/share/powercast/runtime` on Linux; override with `POWERCAST_LIVE_RUNTIME`.
+Keep operational storage outside synced source folders. `POWERCAST_GEOGRAPHY` optionally points
+to the existing checked regional map; otherwise the legacy experiment map path is reused. If the
+map is missing, regional tables and curves remain available.
 
-Paths in the table are relative to `src/powercast/` unless otherwise shown.
+Compose still requires deployment provisioning. A fresh named volume does not contain the Mac's
+active release or database. Before enabling the live profile, provision a verified package and a
+validated database backup into `/app/runtime/live`, ensure the container user can write runtime
+storage, and verify dependencies/code identities in that environment. Mount final evidence and
+geography read-only. Never run native and container workers against the same live database at once.
+Use `docker compose config`, a real build, startup/health checks, reference parity, and persistence
+checks before calling a container deployment verified. Docker execution is not implied by YAML
+validation; see the consolidation verification record for what actually ran.
 
-**Training** learns coefficients and preprocessing. **Inference** applies those saved objects.
-**Serving** wraps inference with validation, an API, storage, and operational checks.
+## Evidence and learning
 
-The API loads the trusted bundle and checked snapshot at startup. It reuses the original
-feature builder, masking all demand at/after the forecast origin before building features.
-Actual values are joined only after inference for retrospective scoring. The dashboard
-gets its data through the API; it never reads raw archives or model files.
+The frozen 2024 mean regional WAPE is 3.6561%, compared with regional Ridge 4.8698%; its nominal
+90% intervals achieved 88.50% coverage. These scores belong to the frozen historical evaluation.
+Live performance is measured separately. Seven days of job evidence establishes pipeline behavior,
+not seasonal reliability. See [the final report](../reports/regional_release_v2/final_evaluation.html)
+and [the source amendment](source_quality_amendment.md) for scope and limitations.
 
-SQLite is a small local run store, separate from the project's existing PostgreSQL raw-data
-adapters. Each prediction plus its retrospective observations and scores is stored as one
-JSON record. The run and its success audit are committed in the same transaction. If either
-write or the commit fails, both writes roll back. Parameterized SQL and per-request connections
-support this single-host baseline. PostgreSQL migration and multi-host serving are future work.
-
-For duplicate requests, the existing run wins: its predictions and creation time stay intact,
-and a successful retry adds one audit record. A retry whose audit fails returns 503 without
-changing the original run. A lost HTTP response can still happen after a successful database
-commit; retrying the same request safely retrieves the saved result.
-
-**Transaction exercise:** suppose the forecast insert succeeds but the success-audit insert
-fails. Previously the API returned 500 while leaving the new forecast saved. Now it rolls
-back the new run and returns a structured 503. Fixing the storage fault and retrying can then
-save both records together. This makes the stored state and the response easier to interpret.
-See [Python's SQLite transaction context manager](https://docs.python.org/3.12/library/sqlite3.html#how-to-use-the-connection-context-manager).
-
-## Forecast and evaluation contracts
-
-- `origin_ts_utc`: simulated issue time; timezone-aware and on an exact hour.
-- `target_ts_utc = origin_ts_utc + horizon_hours`, for elapsed horizons 1–24.
-- Latest permitted demand hour: origin minus one hour. That one-hour age is an assumption
-  of the historical contract, not a measured real-time publication delay.
-- `created_at_utc`: when the historical replay was actually computed today.
-- `model_id`: bundle manifest SHA-256. `input_id`: prepared model-feature digest.
-- `data_id`: snapshot SHA-256, including the fixed retrospective observation vintage.
-- `service_id`: API and serving implementation digest.
-- `run_id`: digest of these identities; identical requests reuse the saved run and creation
-  time. Changed model/input/snapshot/service identities create separate runs. No update or
-  delete endpoint exists. Attempts are recorded separately, including rejected origins.
-
-The API validates a typed response containing exactly 24 finite predictions. Forecast
-requests accept region and origin only, never arbitrary model paths or uploaded joblib files.
-Bundle checksums detect corruption; bundles must still come from a trusted local source.
-
-For the selected run's observed target hours, with error = forecast minus actual:
-
-| Metric | Definition | Interpretation |
-| --- | --- | --- |
-| MAE (MW) | Mean absolute error | Typical error magnitude |
-| RMSE (MW) | Square root of mean squared error | Greater penalty for large misses |
-| Bias (MW) | Mean signed error | Positive means overprediction |
-| WAPE (%) | 100 × sum absolute errors / sum absolute actuals | Aggregate relative error |
-| Observed coverage | Matched observed hours / 24 | Scope of those accuracy metrics |
-
-No observed targets means null accuracy, not zero error. A zero WAPE denominator gives null.
-Scores describe one selected forecast, not performance across the full experiment. Calendar
-dates and hours in controls/charts are UTC; the forecast header also shows Europe/Paris time.
-No uncertainty band is shown because the bundle does not supply calibrated intervals.
-
-Chart contract: Plotly line chart with 48 historical points and 24 forecast/actual points;
-dark solid actuals and teal dashed forecasts; gaps preserved; MW and UTC axes. The error
-chart has 24 signed bars around a visible zero line. Each view uses the same saved run.
-Hiding actuals also removes them from the displayed table and CSV. Desktop and narrow-screen
-layouts are checked in a browser; screenshots live under `reports/control_tower/`.
-
-## API examples and configuration
-
-```bash
-curl http://127.0.0.1:8000/health/ready
-curl -X POST http://127.0.0.1:8000/forecasts \
-  -H 'Content-Type: application/json' \
-  -d '{"region_code":"11","origin_ts_utc":"2023-01-10T00:00:00Z"}'
-curl http://127.0.0.1:8000/runs
-```
-
-Endpoints: `/health/live`, `/health/ready`, `/catalog`, `POST /forecasts`, `/runs`,
-`/runs/{run_id}`. Missing bundle/snapshot produces readiness 503. Invalid origins produce
-422, even if recording the rejection also fails. Inference or storage failures return 503;
-failed audit logging falls back to the process log. Database errors on saved-run reads also
-return a structured 503. No fabricated forecast is substituted. Startup failures, including
-a corrupt run database, are explained in the API log. Restart after repairing an input artifact.
-
-Readiness performs an attempted success-audit insert and rolls it back on every request.
-It leaves no probe records, detects a read-only database or blocked audit writes, and waits
-at most one second for SQLite write-lock contention before returning 503. This lock timeout
-is not a limit on filesystem stalls or total HTTP time. The next successful check restores
-readiness. Liveness remains available while storage is unavailable. The probe does not
-guarantee that a later transaction will commit, so every forecast also handles storage errors.
-
-| Environment variable | Default |
-| --- | --- |
-| `POWERCAST_BUNDLE` | `artifacts/regional_ridge/ile_de_france_2023` |
-| `POWERCAST_REPLAY` | `artifacts/control_tower/replay` |
-| `POWERCAST_RUN_DB` | `artifacts/control_tower/runs.sqlite3` |
-| `POWERCAST_EXPERIMENTS` (optional workspace) | `artifacts/control_tower/experiments` |
-| `POWERCAST_API_URL` (dashboard only) | `http://127.0.0.1:8000` |
-
-For separate terminals:
-
-```bash
-uv run --extra platform uvicorn powercast.api.app:app --host 127.0.0.1 --port 8000
-uv run --extra platform streamlit run src/powercast/dashboard/app.py --server.address 127.0.0.1
-```
-
-Once Docker is installed, the supplied alternative is:
-
-```bash
-docker compose up --build
-docker compose down
-```
-
-Compose mounts the prepared model/snapshot read-only and keeps runs in a named volume.
-`down` retains runs; deleting the volume would delete them. The container runs as a non-root
-user. Ports bind to localhost. Docker is not installed on the current Mac, so container
-execution has not been verified here. Local Python service execution has been verified.
-
-## Checks and boundaries
-
-```bash
-uv run --extra platform pytest
-uv run --extra platform ruff check src/powercast/api/app.py src/powercast/dashboard \
-  src/powercast/serving/replay_data.py tests/api tests/dashboard scripts/run_control_tower.py
-```
-
-API tests use fitted synthetic pipelines without raw data and check metrics, persistence,
-request validation, missing inputs and corruption. Storage regressions additionally cover
-audit-insert failure, a failure just before commit, read-only storage, a held writer lock,
-failed error logging, concurrent duplicate requests, and recovery after removing a fault.
-An optional real-data dashboard test
-executes chart/table paths, hiding actuals, selection changes, and forecast generation.
-The full existing suite remains part of verification. CI installs the platform extra;
-existing unrelated repository-wide Ruff failures are not repaired by this change.
-
-Initial baseline verification: **83 tests passed** (265 dependency deprecation warnings).
-New Python code passes Ruff lint and formatting. The existing 344 lint findings and four
-formatting failures remain in unrelated files. The browser rendered both charts and the
-tables, downloaded a 24-row CSV, and was checked at 1440px and 390px widths with no page
-errors. API predictions reproduce the packaged example within 5 × 10⁻¹¹ MW (JSON rounding).
-
-Storage-update verification: **93 tests passed** (362 dependency deprecation warnings),
-including ten added storage regression cases. Modified code passes lint and formatting.
-After restarting the local services, an existing saved forecast was unchanged, repeated
-requests returned identical results, and the reference model predictions still matched.
-Evidence lives under `reports/control_tower/atomic_storage_review/`. Stage 1's backup/restore,
-launcher lifecycle, CI cleanup, and Docker execution checks remain separate follow-up work.
-
-This baseline is for local production practice. Live ingestion, scheduling, authentication,
-TLS, backups, alerts, multiple regions, model promotion, and measured publication vintages
-are later milestones. The original research files, model parameters and protected final
-evaluation remain unchanged. A successful replay demonstrates the serving workflow; it
-does not establish live accuracy or justify a supply-shortage alert.
-
-Implementation references: [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/events/),
-[Streamlit Plotly charts](https://docs.streamlit.io/develop/api-reference/charts/st.plotly_chart),
-and [Streamlit AppTest](https://docs.streamlit.io/develop/api-reference/app-testing/st.testing.v1.apptest).
-# Regional live extension
-
-The v2 two-hour regional pipeline and local shadow worker are documented in
-[`regional_release_v2.md`](regional_release_v2.md). `/live` endpoints and the new dashboard
-workspaces are separate from the historical replay documented below. The live workspace
-reports an unavailable release until packaging and activation complete; seven actual days
-of observation and prospective evaluation remain distinct requirements.
+Exercise: select one saved live origin, note its release ID, then change the actual-vintage policy.
+Explain why the score can change while the forecast and its originally issued interval stay fixed.
+For older startup and original Ridge details, use [the archived baseline guide](archive/control_tower_baseline.md).

@@ -1,5 +1,12 @@
 # Next release plan: reliable operation before live forecasting
 
+This is the historical baseline roadmap. Current product consolidation follows the
+[consolidation plan](control_tower_consolidation_plan.md) and [current guide](control_tower.md). The regional v2 transition is now governed by the
+[source-quality amendment and runbook](source_quality_amendment.md); see
+[current execution evidence](../reports/regional_release_v2/index.html) for completed work and
+remaining final-evaluation/pilot stages. Dated verification results below are not live status.
+
+
 Status: Stage 1 items 1–3 are implemented: transactional run/audit persistence, controlled
 storage failures, and a rolled-back readiness write probe. The remaining stages are planned.
 No model is promoted by this work.

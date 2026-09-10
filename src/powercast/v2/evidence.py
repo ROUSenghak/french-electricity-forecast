@@ -1,6 +1,7 @@
 """Development selection, immutable freeze and one protected evaluation."""
 
 import calendar
+import hashlib
 import importlib.metadata
 import json
 import sqlite3
@@ -11,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from powercast.data.manifest import sha256_file, write_json_atomic
+from powercast.v2.amendment import amendment, evaluation_identity, final_directory
 from powercast.v2.data import load_final_hourly, prepare_development
 from powercast.v2.estimators import fit_classical, fit_tabular, predict_classical, predict_tabular
 from powercast.v2.features import build_features
@@ -42,6 +44,7 @@ SCIENTIFIC_MODULES = [
     "study.py",
     "evidence.py",
     "protocol.py",
+    "comparison.py",
 ]
 COMPLEXITY = {
     "weekly_naive": 0,
@@ -191,57 +194,23 @@ def freeze_selection(output=ROOT):
         ).fetchone()[0]
     if complete_trials != 40 or len(finalists) != 3:
         raise ValueError("Freeze requires 40 completed LightGBM trials and three full finalists")
-    names = [
-        "weekly_naive",
-        "pooled_ridge",
-        "regional_ridge",
-        *protocol()["models"]["classical"],
-        *[x["name"] for x in finalists],
-    ]
-    reference = read_predictions(output / "predictions/regional_ridge")
-    if point_scores(reference)["forecast_coverage"] != 1:
-        raise ValueError("The regional Ridge reference is incomplete")
-    comparisons = []
-    for name in names:
-        directory = output / "predictions" / name
-        metadata = json.loads((directory / "manifest.json").read_text())
-        rows = matched(read_predictions(directory), reference)
-        score = primary_score(rows)
-        coverage = point_scores(rows)["forecast_coverage"]
-        if not np.isfinite(score) or coverage != 1:
-            comparisons.append(
-                {
-                    "name": name,
-                    "specification": metadata["specification"],
-                    "primary_wape_percent": None,
-                    "forecast_coverage": coverage,
-                    "paired_95_ci": {"lower_pp": None, "upper_pp": None},
-                    "eligible_for_selection": False,
-                    "reason": "Missing forecasts remain on the cohort",
-                }
-            )
-            continue
-        interval = paired_bootstrap(rows, "prediction_mw", "reference_mw")
-        region = grouped_scores(rows, ["region_code"]).set_index("region_code").wape_percent
-        base = (
-            grouped_scores(rows, ["region_code"], "reference_mw")
-            .set_index("region_code")
-            .wape_percent
-        )
-        comparisons.append(
-            {
-                "name": name,
-                "specification": metadata["specification"],
-                "primary_wape_percent": score,
-                "paired_95_ci": interval,
-                "max_region_relative_degradation": float((region / base - 1).max()),
-                "forecast_coverage": point_scores(rows)["forecast_coverage"],
-                "eligible_for_selection": True,
-            }
-        )
+    # Reconcile each partition against canonical inputs before freezing. The streaming
+    # comparison keeps the full cohort without loading every year/horizon at once.
+    from powercast.v2.comparison import build_comparison
+
+    build_comparison(output)
+    review_path = output / "development_comparison.json"
+    review = json.loads(review_path.read_text())
+    if review["status"] != "development_complete":
+        raise ValueError("Freeze requires a complete, reconciled development comparison")
+    comparisons = review["comparisons"]
     eligible = [x for x in comparisons if x["eligible_for_selection"]]
     best = min(x["primary_wape_percent"] for x in eligible)
-    tied = [x for x in eligible if x["primary_wape_percent"] <= best + 0.01]
+    tied = [
+        x
+        for x in eligible
+        if x["primary_wape_percent"] <= best + protocol()["selection"]["tie_tolerance_pp"]
+    ]
     chosen = min(
         tied, key=lambda x: (*simplicity_key(x["specification"]), x["primary_wape_percent"])
     )
@@ -261,6 +230,7 @@ def freeze_selection(output=ROOT):
         scientific[name] = sha256_file(Path(name))
     freeze = {
         "frozen_at": stamp(),
+        "development_review_sha256": sha256_file(review_path),
         "protocol_sha256": sha256_file(DEFAULT_PROTOCOL),
         "scientific_code_sha256": scientific,
         "dependencies": {
@@ -268,13 +238,19 @@ def freeze_selection(output=ROOT):
             for name in ["numpy", "pandas", "scikit-learn", "statsmodels", "lightgbm", "joblib"]
         },
         "uv_lock_sha256": sha256_file(Path("uv.lock")),
+        "external_inputs_sha256": {
+            "artifacts/calendar/calendar_day.parquet": sha256_file(
+                Path("artifacts/calendar/calendar_day.parquet")
+            ),
+        },
         "chosen": chosen,
         "reference": next(x for x in comparisons if x["name"] == "regional_ridge"),
         "comparisons": comparisons,
         "development_data_sha256": sha256_file(output / "development_hourly.parquet"),
         "evidence_sha256": {
             str(p.relative_to(output)): sha256_file(p)
-            for p in sorted((output / "predictions").glob("*/*.parquet"))
+            for p in sorted((output / "predictions").glob("*/*"))
+            if p.suffix in {".parquet", ".json"}
         },
         "final_evaluation_policy": "2024 once, no retuning; failed gates retain shadow status",
     }
@@ -282,24 +258,74 @@ def freeze_selection(output=ROOT):
     return freeze
 
 
-def fit_specification(hourly, specification, cutoff, directory):
+def fit_specification(hourly, specification, cutoff, directory, *, progress=None):
     directory.mkdir(parents=True, exist_ok=True)
+    contract = {
+        "specification": specification,
+        "fit_cutoff": cutoff.isoformat(),
+        "hourly_sha256": hashlib.sha256(
+            pd.util.hash_pandas_object(hourly, index=True).to_numpy().tobytes()
+        ).hexdigest(),
+        "schema": {name: str(dtype) for name, dtype in hourly.dtypes.items()},
+    }
+    contract_path = directory / "training_contract.json"
+    if contract_path.exists() and json.loads(contract_path.read_text()) != contract:
+        raise ValueError("Training checkpoint differs from specification, cutoff or input data")
+    write_json_atomic(contract, contract_path)
+    checkpoints = directory / "fits"
+    checkpoints.mkdir(exist_ok=True)
+
+    def fit_or_resume(key, train):
+        path = checkpoints / f"{key}.joblib"
+        metadata_path = path.with_suffix(".json")
+        if metadata_path.exists():
+            metadata = json.loads(metadata_path.read_text())
+            if sha256_file(path) != metadata["sha256"]:
+                raise ValueError(f"Training checkpoint failed checksum: {path.name}")
+            fitted, audit = joblib.load(path)
+        else:
+            fitted, audit = train()
+            temporary = path.with_suffix(".part")
+            joblib.dump((fitted, audit), temporary, compress=3)
+            temporary.replace(path)
+            write_json_atomic({"sha256": sha256_file(path)}, metadata_path)
+        models[key] = fitted
+        audits.append(audit)
+        status = {
+            "updated_at": stamp(),
+            "completed_fits": len(models),
+            "total_fits": total,
+            "fit": str(key),
+            "fit_cutoff": cutoff.isoformat(),
+        }
+        write_json_atomic(status, directory / "training_status.json")
+        if progress:
+            progress(completed_fits=len(models), total_fits=total, fit=str(key))
+
     models, audits = {}, []
+    total = hourly.region_code.nunique() if specification["family"] == "classical" else 24
     if specification["family"] == "classical":
         for region, group in hourly.groupby("region_code", observed=True):
-            models[region] = fit_classical(
-                group.set_index("target_ts_utc").target_load_mw, cutoff, specification["options"]
-            )
-            audits.append({"region": region, **models[region]["audit"]})
+
+            def train_classical(group=group, region=region):
+                model = fit_classical(
+                    group.set_index("target_ts_utc").target_load_mw,
+                    cutoff,
+                    specification["options"],
+                )
+                return model, {"region": region, **model["audit"]}
+
+            fit_or_resume(region, train_classical)
     elif specification["family"] != "weekly_naive":
         for h in range(1, 25):
-            frame = build_features(hourly, h)
-            training = frame.loc[
-                frame.eligible & (frame.target_ts_utc + pd.Timedelta(hours=2)).le(cutoff)
-            ]
-            models[h] = fit_tabular(training, specification)
-            audits.append(
-                {
+
+            def train_tabular(h=h):
+                frame = build_features(hourly, h)
+                training = frame.loc[
+                    frame.eligible & (frame.target_ts_utc + pd.Timedelta(hours=2)).le(cutoff)
+                ]
+                model = fit_tabular(training, specification)
+                return model, {
                     "horizon": h,
                     "latest_label": training.target_ts_utc.max().isoformat(),
                     "latest_label_available": (
@@ -307,14 +333,17 @@ def fit_specification(hourly, specification, cutoff, directory):
                     ).isoformat(),
                     "training_rows": len(training),
                 }
-            )
+
+            fit_or_resume(h, train_tabular)
     package = {
         "specification": specification,
         "models": models,
         "audits": audits,
         "fit_cutoff": cutoff.isoformat(),
     }
-    joblib.dump(package, directory / "models.joblib", compress=3)
+    temporary = directory / "models.joblib.part"
+    joblib.dump(package, temporary, compress=3)
+    temporary.replace(directory / "models.joblib")
     return package
 
 
@@ -362,8 +391,17 @@ def predict_package(package, hourly, *, year=None, feature_rows=None):
 
 
 def final_evaluation(output=ROOT):
+    from powercast.v2.recovery import study_owner
+
+    with study_owner(output) as progress:
+        progress(stage="final_2024_preflight")
+        return _final_evaluation(output, progress)
+
+
+def _final_evaluation(output, progress):
     frozen = require_freeze(output)
-    destination = output / "final_2024"
+    destination = final_directory(output)
+    identity = evaluation_identity(output)
     if (destination / "decision.json").exists():
         decision = json.loads((destination / "decision.json").read_text())
         if (
@@ -371,6 +409,19 @@ def final_evaluation(output=ROOT):
             != decision["predictions_sha256"]
         ):
             raise ValueError("Completed final predictions changed")
+        if decision.get("reference_predictions_sha256") and (
+            sha256_file(destination / "reference/predictions.parquet")
+            != decision["reference_predictions_sha256"]
+        ):
+            raise ValueError("Completed reference predictions changed")
+        if decision["freeze_sha256"] != sha256_file(output / "freeze.json"):
+            raise ValueError("Completed final decision belongs to another freeze")
+        if decision.get("evaluation_id", identity) != identity:
+            raise ValueError("Completed decision belongs to another evaluation")
+        for name in ["sensitivity", "data_audit"]:
+            expected = decision.get(f"{name}_sha256")
+            if expected and sha256_file(destination / f"{name}.json") != expected:
+                raise ValueError(f"Completed final {name} changed")
         return decision
     destination.mkdir(exist_ok=True)
     # A restart resumes the same frozen specifications; completed predictions are immutable.
@@ -384,25 +435,49 @@ def final_evaluation(output=ROOT):
     evaluated = {}
     for role in ["chosen", "reference"]:
         item = frozen[role]
+        progress(
+            stage="final_2024_training",
+            candidate=item["name"],
+            role=role,
+            completed_fits=0,
+            total_fits=24,
+        )
         directory = destination / role
         directory.mkdir(exist_ok=True)
         path = directory / "predictions.parquet"
-        if path.exists():
+        prediction_contract = {
+            "freeze_sha256": sha256_file(output / "freeze.json"),
+            "source_sha256": audit["source_sha256"],
+            "evaluation_id": identity,
+        }
+        metadata_path = directory / "predictions.json"
+        if metadata_path.exists():
+            metadata = json.loads(metadata_path.read_text())
+            if metadata != {**prediction_contract, "sha256": sha256_file(path)}:
+                raise ValueError("Final prediction checkpoint failed integrity check")
             evaluated[role] = pd.read_parquet(path)
+            diagnostics(evaluated[role], directory)
             continue
-        model_path = directory / "models.joblib"
-        package = (
-            joblib.load(model_path)
-            if model_path.exists()
-            else fit_specification(history, item["specification"], cutoff_for_year(2024), directory)
+        package = fit_specification(
+            history, item["specification"], cutoff_for_year(2024), directory, progress=progress
         )
+        progress(stage="final_2024_predictions", role=role)
         rows = predict_package(package, hourly, year=2024)
+        if amendment(output):
+            from powercast.v2.final_audit import verify_forecast_grid
+
+            verify_forecast_grid(rows, protocol()["regions"])
         seed = read_predictions(output / "predictions" / item["name"], 2023)
         seed = seed.loc[seed.target_ts_utc.ge("2023-09-30")]
         rows = add_intervals(rows, seed)
-        rows.to_parquet(path, index=False)
+        temporary = path.with_suffix(".part")
+        rows.to_parquet(temporary, index=False)
+        temporary.replace(path)
+        write_json_atomic({**prediction_contract, "sha256": sha256_file(path)}, metadata_path)
+        progress(stage="final_2024_diagnostics", role=role)
         diagnostics(rows, directory)
         evaluated[role] = rows
+    progress(stage="final_2024_release_gates")
     rows = matched(evaluated["chosen"], evaluated["reference"])
     interval = paired_bootstrap(rows, "prediction_mw", "reference_mw")
     regional = grouped_scores(rows, ["region_code"]).set_index("region_code").wape_percent
@@ -441,6 +516,18 @@ def final_evaluation(output=ROOT):
         "retuning_on_2024": False,
         "freeze_sha256": sha256_file(output / "freeze.json"),
         "predictions_sha256": sha256_file(destination / "chosen/predictions.parquet"),
+        "reference_predictions_sha256": sha256_file(destination / "reference/predictions.parquet"),
+        "evaluation_id": identity,
     }
+    if amendment(output):
+        from powercast.v2.final_audit import sensitivity_report
+
+        sensitivity = sensitivity_report(rows, destination, complex_replacement)
+        decision["sensitivity"] = sensitivity
+        decision["sensitivity_sha256"] = sha256_file(destination / "sensitivity.json")
+        decision["data_audit_sha256"] = sha256_file(destination / "data_audit.json")
+        decision["sensitivity_hold"] = sensitivity["gate_disagreement"]
+        if decision["sensitivity_hold"]:
+            decision["status"] = "experimental_shadow"
     write_json_atomic(decision, destination / "decision.json")
     return decision

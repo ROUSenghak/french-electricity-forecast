@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -26,6 +27,11 @@ def main():
         parser.error("--startup-timeout must be positive")
     root = Path(__file__).resolve().parents[1]
     children = []
+
+    def stop(signum, frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
     try:
         # Refuse to silently connect the dashboard to an unrelated existing process.
         import socket
@@ -53,17 +59,14 @@ def main():
             if children[0].poll() is not None:
                 raise RuntimeError("API process exited; inspect the log above")
             try:
-                response = httpx.get("http://127.0.0.1:8000/health/ready", timeout=1)
+                response = httpx.get("http://127.0.0.1:8000/health/application", timeout=1)
                 if response.status_code == 200:
                     break
             except httpx.RequestError:
                 pass
             time.sleep(0.25)
         else:
-            raise RuntimeError(
-                "API not ready. Follow docs/control_tower.md "
-                "to prepare the bundle and replay snapshot."
-            )
+            raise RuntimeError("API not ready. Inspect the startup log and docs/control_tower.md.")
         children.append(
             subprocess.Popen(
                 [
@@ -88,9 +91,24 @@ def main():
             flush=True,
         )
         if arguments.live_worker:
-            children.append(
-                subprocess.Popen([sys.executable, "-m", "powercast.v2.cli", "worker"], cwd=root)
-            )
+            import fcntl
+
+            from powercast.v2.runtime import runtime_path
+
+            runtime = runtime_path()
+            runtime.mkdir(parents=True, exist_ok=True)
+            with (runtime / "worker.lock").open("a") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    print("Existing live worker retained; no duplicate worker started", flush=True)
+                else:
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+                    children.append(
+                        subprocess.Popen(
+                            [sys.executable, "-m", "powercast.v2.cli", "worker"], cwd=root
+                        )
+                    )
         while all(child.poll() is None for child in children):
             time.sleep(0.5)
         raise RuntimeError("A service exited; stopping the other service")

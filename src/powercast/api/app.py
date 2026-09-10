@@ -17,6 +17,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, FiniteFloat
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from powercast.api.experiments import experiment_router
+from powercast.api.exploration import exploration_router
 from powercast.api.live import live_router
 from powercast.data.manifest import sha256_file
 from powercast.serving.regional_ridge import (
@@ -39,6 +40,7 @@ class Settings(BaseSettings):
     experiments: Path = Path("artifacts/control_tower/experiments")
     live_runtime: Path = Field(default_factory=runtime_path)
     release_evidence: Path = Path("artifacts/regional_release_v2")
+    geography: Path | None = None
 
 
 class ForecastRequest(BaseModel):
@@ -300,9 +302,32 @@ def create_app(settings=None):
     app.include_router(experiment_router(settings.experiments))
     app.include_router(
         live_router(
-            settings.live_runtime, settings.release_evidence, settings.experiments / "map.json"
+            settings.live_runtime,
+            settings.release_evidence,
+            settings.geography or settings.experiments / "map.json",
         )
     )
+    app.include_router(exploration_router(settings.live_runtime, settings.release_evidence))
+
+    @app.get("/health/application")
+    def application_ready():
+        # The interface must open even if an optional archive or active release is absent.
+        return {"status": "ready", "mode": "control_tower", "legacy_replay_required": False}
+
+    @app.get("/capabilities")
+    def capabilities():
+        from powercast.v2.amendment import final_directory
+
+        return {
+            "legacy_replay": app.state.service is not None,
+            "legacy_replay_detail": app.state.startup_error,
+            "live_storage": (settings.live_runtime / "live.sqlite3").exists(),
+            "release_configured": (settings.live_runtime / "registry/active.json").exists(),
+            "final_evidence": (
+                final_directory(settings.release_evidence) / "decision.json"
+            ).exists(),
+            "geography": (settings.geography or settings.experiments / "map.json").exists(),
+        }
 
     @app.exception_handler(sqlite3.Error)
     async def storage_error(request, exc):

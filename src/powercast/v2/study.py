@@ -1,5 +1,6 @@
 """Resumable, explicitly bounded development study. This module never opens 2024."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -74,9 +75,11 @@ def prepare_features(output=ROOT):
     )
 
 
-def evaluate_spec(specification, horizons, *, output=ROOT, save_as=None):
+def evaluate_spec(
+    specification, horizons, *, output=ROOT, save_as=None, checkpoint_directory=None, progress=None
+):
     results, audits = [], []
-    directory = output / "predictions" / save_as if save_as else None
+    directory = checkpoint_directory or (output / "predictions" / save_as if save_as else None)
     if directory:
         directory.mkdir(parents=True, exist_ok=True)
         spec_path = directory / "specification.json"
@@ -88,6 +91,8 @@ def evaluate_spec(specification, horizons, *, output=ROOT, save_as=None):
         path = output / "features" / f"h{horizon:02}.parquet"
         frame = pd.read_parquet(path)
         for year in protocol()["development"]["validation_years"]:
+            if progress:
+                progress(horizon=horizon, validation_year=year, completed_fits=len(audits))
             valid = frame.loc[frame.year.eq(year)].copy()
             training = training_rows(frame, year)
             checkpoint = directory / f"{year}_h{horizon:02}.parquet" if directory else None
@@ -120,13 +125,13 @@ def evaluate_spec(specification, horizons, *, output=ROOT, save_as=None):
                     "training_rows": len(training),
                 }
             )
-            if save_as:
+            if directory:
                 if not checkpoint.exists():
                     temporary = checkpoint.with_suffix(".parquet.part")
                     rows.to_parquet(temporary, index=False)
                     temporary.replace(checkpoint)
     combined = pd.concat(results, ignore_index=True)
-    if save_as:
+    if directory:
         write_json_atomic(
             {
                 "specification": specification,
@@ -134,23 +139,81 @@ def evaluate_spec(specification, horizons, *, output=ROOT, save_as=None):
                 "primary_wape": primary_score(combined),
                 "completed_at": stamp(),
             },
-            output / "predictions" / save_as / "manifest.json",
+            directory / "manifest.json",
         )
     return primary_score(combined)
 
 
-def tune_lightgbm(output=ROOT):
+def tune_lightgbm(output=ROOT, *, recover_interrupted=False):
+    from powercast.v2.recovery import study_owner
+
+    if (output / "freeze.json").exists():
+        raise ValueError("Cannot modify the study after method freeze")
+    with study_owner(output) as progress:
+        return _tune_lightgbm(output, progress, recover_interrupted=recover_interrupted)
+
+
+def _tune_lightgbm(output, progress, *, recover_interrupted):
+    import joblib
     import optuna
 
+    from powercast.v2.recovery import recover_trials
+
     seal_protocol(output)
+    verify_feature_cache(output)
     config = protocol()["models"]["lightgbm"]
+    sampler_path = output / "lightgbm_sampler.joblib"
+    sampler = optuna.samplers.TPESampler(seed=protocol()["seed"])
+    if sampler_path.exists():
+        metadata = json.loads(sampler_path.with_suffix(".json").read_text())
+        if metadata["sha256"] != sha256_file(sampler_path):
+            raise ValueError("Sampler checkpoint failed checksum")
+        if metadata["optuna_version"] != optuna.__version__:
+            raise ValueError("Sampler checkpoint uses another Optuna version")
+        sampler = joblib.load(sampler_path)
     study = optuna.create_study(
         study_name="lightgbm_two_hour_v2",
         direction="minimize",
         storage=f"sqlite:///{(output / 'optuna.sqlite3').resolve()}",
         load_if_exists=True,
-        sampler=optuna.samplers.TPESampler(seed=protocol()["seed"]),
+        sampler=sampler,
     )
+    if study.trials and not sampler_path.exists():
+        write_json_atomic(
+            {
+                "at": stamp(),
+                "prior_trials": len(study.trials),
+                "limitation": "Legacy sampler RNG state was not saved. Continuation starts from "
+                "the declared seed with recorded trial history; it is not claimed identical to "
+                "an uninterrupted search. Subsequent sampler states are checkpointed.",
+            },
+            output / "sampler_continuation.json",
+        )
+    recovered = recover_trials(study, output, recover_interrupted=recover_interrupted)
+
+    def checkpoint_sampler():
+        temporary = sampler_path.with_suffix(".joblib.part")
+        joblib.dump(study.sampler, temporary)
+        temporary.replace(sampler_path)
+        write_json_atomic(
+            {
+                "sha256": sha256_file(sampler_path),
+                "optuna_version": optuna.__version__,
+                "at": stamp(),
+            },
+            sampler_path.with_suffix(".json"),
+        )
+
+    def export_progress():
+        completed = sum(t.state == optuna.trial.TrialState.COMPLETE for t in study.trials)
+        temporary = output / "lightgbm_trials.csv.part"
+        study.trials_dataframe().to_csv(temporary, index=False)
+        temporary.replace(output / "lightgbm_trials.csv")
+        progress(
+            completed_trials=completed, required_trials=config["trials"], recovered_trials=recovered
+        )
+
+    export_progress()
 
     def objective(trial):
         parameters = {
@@ -164,16 +227,36 @@ def tune_lightgbm(output=ROOT):
             ),
             "reg_lambda": trial.suggest_float("reg_lambda", *config["reg_lambda"]),
         }
+        checkpoint_sampler()
+        export_progress()
+        progress(
+            stage="screening",
+            trial=trial.number,
+            parameters=parameters,
+            total_fits=len(config["screening_horizons"]) * 3,
+        )
+        key = hashlib.sha256(json.dumps(parameters, sort_keys=True).encode()).hexdigest()[:20]
         return evaluate_spec(
             {"family": "lightgbm", "parameters": parameters},
             config["screening_horizons"],
             output=output,
+            checkpoint_directory=output / "screening" / key,
+            progress=progress,
         )
 
     completed = len([t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE])
     # One trial at a time, two estimator threads: reproducible and below the two-fit cap.
+    if completed > config["trials"]:
+        raise ValueError("Study exceeds the declared completed-trial budget")
+
+    def finished(study, trial):
+        checkpoint_sampler()
+        export_progress()
+
     if completed < config["trials"]:
-        study.optimize(objective, n_trials=config["trials"] - completed, n_jobs=1)
+        study.optimize(
+            objective, n_trials=config["trials"] - completed, n_jobs=1, callbacks=[finished]
+        )
     candidates = sorted(
         [t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE],
         key=lambda t: t.value,
@@ -291,6 +374,14 @@ def classical_benchmark(output=ROOT):
 
 
 def complete_tabular(output=ROOT):
+    from powercast.v2.recovery import study_owner
+
+    with study_owner(output) as progress:
+        verify_feature_cache(output)
+        return _complete_tabular(output, progress)
+
+
+def _complete_tabular(output, progress):
     candidates = [
         {"name": "weekly_naive", "specification": {"family": "weekly_naive"}},
         *json.loads((output / "ridge_finalists.json").read_text()),
@@ -298,7 +389,16 @@ def complete_tabular(output=ROOT):
     ]
     for candidate in candidates:
         if not (output / "predictions" / candidate["name"] / "manifest.json").exists():
+            progress(
+                stage="full_horizon_evaluation",
+                candidate=candidate["name"],
+                total_fits=24 * len(protocol()["development"]["validation_years"]),
+            )
             value = evaluate_spec(
-                candidate["specification"], range(1, 25), output=output, save_as=candidate["name"]
+                candidate["specification"],
+                range(1, 25),
+                output=output,
+                save_as=candidate["name"],
+                progress=progress,
             )
             print(f"Completed {candidate['name']}: {value:.5f}", flush=True)

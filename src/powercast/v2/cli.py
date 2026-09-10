@@ -1,12 +1,14 @@
 """Reproducible stage commands: python -m powercast.v2.cli --help."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
 import pandas as pd
 
 from powercast.data.manifest import sha256_file, write_json_atomic
+from powercast.v2.amendment import final_directory
 from powercast.v2.protocol import ROOT, protocol, require_freeze, seal_protocol, stamp
 from powercast.v2.runtime import LiveStore, runtime_path
 
@@ -16,7 +18,7 @@ def operational_hourly(output, root):
     from powercast.v2.sources import calendar_asof
 
     require_freeze(output)
-    if not (output / "final_2024/decision.json").exists():
+    if not (final_directory(output) / "decision.json").exists():
         raise ValueError("Operational refit follows completed final evaluation")
     development = prepare_development(output)
     final, _ = load_final_hourly(output)
@@ -28,7 +30,10 @@ def operational_hourly(output, root):
         [
             protocol()["regions"],
             pd.date_range(
-                "2025-01-01", now.floor("h") + pd.Timedelta(hours=25), freq="h", tz="UTC"
+                pd.Timestamp("2025-01-01", tz="UTC"),
+                now.floor("h") + pd.Timedelta(hours=25),
+                freq="h",
+                tz="UTC",
             ),
         ],
         names=["region_code", "target_ts_utc"],
@@ -64,8 +69,6 @@ def operational_hourly(output, root):
 
 
 def refit_and_package(output, root):
-    import joblib
-
     from powercast.v2.evidence import fit_specification, predict_package
     from powercast.v2.features import build_features
     from powercast.v2.registry import operational_refit, package_release
@@ -75,18 +78,23 @@ def refit_and_package(output, root):
     now = pd.Timestamp(stamp()).floor("h")
     calibration_start = now - pd.Timedelta(days=90)
     calibration_cutoff = calibration_start - pd.Timedelta(hours=24)
-    directory = root / "calibration_seed" / now.strftime("%Y%m%d")
+    seed_identity = hashlib.sha256(
+        (
+            sha256_file(root / "operational_hourly.parquet")
+            + json.dumps(frozen["chosen"]["specification"], sort_keys=True)
+            + calibration_cutoff.isoformat()
+        ).encode()
+    ).hexdigest()[:16]
+    directory = root / "calibration_seed" / seed_identity
     path = directory / "predictions.parquet"
     if path.exists():
+        audit = json.loads((directory / "audit.json").read_text())
+        if sha256_file(path) != audit["predictions_sha256"]:
+            raise ValueError("Calibration checkpoint failed integrity check")
         calibration = pd.read_parquet(path)
     else:
-        model_path = directory / "models.joblib"
-        seed_package = (
-            joblib.load(model_path)
-            if model_path.exists()
-            else fit_specification(
-                hourly, frozen["chosen"]["specification"], calibration_cutoff, directory
-            )
+        seed_package = fit_specification(
+            hourly, frozen["chosen"]["specification"], calibration_cutoff, directory
         )
         features = pd.concat(
             [
@@ -111,6 +119,8 @@ def refit_and_package(output, root):
                     "two-hour historical availability assumption"
                 ),
                 "not_training_residuals": True,
+                "predictions_sha256": sha256_file(path),
+                "historical_input_sha256": sha256_file(root / "operational_hourly.parquet"),
             },
             directory / "audit.json",
         )
@@ -125,7 +135,7 @@ def refit_and_package(output, root):
                 reference_origin + pd.Timedelta(hours=24),
             )
         ].copy()
-    return package_release(
+    manifest = package_release(
         package,
         reference,
         reference_origin,
@@ -134,6 +144,8 @@ def refit_and_package(output, root):
         output=output,
         calibration_audit=json.loads((directory / "audit.json").read_text()),
     )
+    write_json_atomic(manifest, root / "last_packaged_release.json")
+    return manifest
 
 
 def main():
@@ -145,7 +157,6 @@ def main():
         "protocol",
         "prepare",
         "ridge",
-        "lightgbm",
         "classical",
         "complete",
         "freeze",
@@ -158,8 +169,15 @@ def main():
         "reconcile",
         "weather",
         "rollback",
+        "compare",
+        "study-status",
+        "amend",
+        "reports",
+        "backfill",
     ]:
         sub.add_parser(name)
+    lightgbm = sub.add_parser("lightgbm")
+    lightgbm.add_argument("--recover-interrupted", action="store_true")
     activate = sub.add_parser("activate")
     activate.add_argument("release_id")
     backup = sub.add_parser("backup")
@@ -169,6 +187,8 @@ def main():
     restore.add_argument("destination", type=Path)
     args = parser.parse_args()
     from powercast.v2 import evidence, registry, sources, study
+    from powercast.v2.comparison import build_comparison
+    from powercast.v2.recovery import study_status
     from powercast.v2.weather import matched_weather_study
     from powercast.v2.worker import Worker
 
@@ -177,7 +197,11 @@ def main():
         "protocol": lambda: seal_protocol(args.output),
         "prepare": lambda: study.prepare_features(args.output),
         "ridge": lambda: study.tune_ridge(args.output),
-        "lightgbm": lambda: study.tune_lightgbm(args.output),
+        "lightgbm": lambda: study.tune_lightgbm(
+            args.output, recover_interrupted=args.recover_interrupted
+        ),
+        "compare": lambda: build_comparison(args.output),
+        "study-status": lambda: study_status(args.output),
         "classical": lambda: study.classical_benchmark(args.output),
         "complete": lambda: study.complete_tabular(args.output),
         "freeze": lambda: evidence.freeze_selection(args.output),
@@ -188,6 +212,17 @@ def main():
         "reconcile": lambda: sources.reconciliation(args.runtime),
         "rollback": lambda: registry.rollback(args.runtime),
     }
+    from powercast.v2.amendment import seal_amendment
+    from powercast.v2.backfill import backfill_history
+    from powercast.v2.reporting import refresh_reports
+
+    actions.update(
+        {
+            "amend": lambda: seal_amendment(args.output),
+            "reports": lambda: refresh_reports(args.output, runtime=args.runtime, decorate=True),
+            "backfill": lambda: backfill_history(args.runtime),
+        }
+    )
     if args.command == "activate":
         result = registry.activate(args.release_id, args.runtime)
     elif args.command == "backup":
@@ -195,9 +230,13 @@ def main():
     elif args.command == "restore":
         result = str(LiveStore.restore(args.source, args.destination).path)
     elif args.command == "bootstrap":
-        sources.fetch_demand(root=args.runtime)
+        _, demand = sources.fetch_demand(root=args.runtime)
         sources.prepare_calendar(args.runtime)
-        result = sources.archive_weather(args.runtime)
+        try:
+            weather = sources.archive_weather(args.runtime)
+        except Exception as exc:
+            weather = {"status": "challenger_archive_unavailable", "error": str(exc)}
+        result = {"demand": demand, "calendar": "prepared", "weather_challenger": weather}
     elif args.command == "diagnostics":
         for path in (args.output / "predictions").glob("*/manifest.json"):
             evidence.diagnostics(

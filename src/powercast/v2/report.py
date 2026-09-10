@@ -6,6 +6,7 @@ import numpy as np
 import plotly.express as px
 
 from powercast.data.manifest import write_json_atomic
+from powercast.v2.amendment import final_directory
 from powercast.v2.data import prepare_development
 from powercast.v2.protocol import REPORTS, ROOT, stamp
 
@@ -109,7 +110,7 @@ def exploration(output=ROOT, reports=REPORTS):
 def model_card(output=ROOT, reports=REPORTS):
     reports.mkdir(parents=True, exist_ok=True)
     frozen = json.loads((output / "freeze.json").read_text())
-    decision = json.loads((output / "final_2024/decision.json").read_text())
+    decision = json.loads((final_directory(output) / "decision.json").read_text())
     primary = decision["primary_wape_percent"]
     reference = decision["reference_wape_percent"]
     primary_text = (
@@ -137,7 +138,8 @@ Selection uses equal-weight regional/year WAPE, with the frozen simplicity rule.
 Final 2024 primary WAPE: {primary_text}.
 Regional Ridge reference: {reference_text}.
 Release status: **{decision["status"]}**. Gates: `{json.dumps(decision["gates"])}`.
-See `final_2024/decision.json` for paired block-bootstrap evidence and regional interval coverage.
+See `{final_directory(output) / "decision.json"}` for paired block-bootstrap evidence
+and regional interval coverage.
 
 Uncertainty: nominal 90% bands use rolling 90-day out-of-sample absolute errors by region/horizon,
 minimum 200 eligible residuals. An error enters only after its actual is available. Time-series
@@ -154,3 +156,20 @@ frozen specification, and requires prospective performance monitoring.
         + json.dumps(decision, indent=2)
         + "\n```\n\nFailures retain experimental/shadow status; no retuning against 2024.\n"
     )
+    if "sensitivity" in decision:
+        detail = decision["sensitivity"]
+        with (reports / "model_card.md").open("a") as stream:
+            stream.write(
+                "\n## Source-quality amendment and sensitivity\n\n"
+                f"Evaluation identity: `{decision['evaluation_id']}`. "
+                f"Evidence directory: `{final_directory(output)}`.\n\n"
+                "Primary scoring includes only the documented consolidated boundary exception; "
+                "original source statuses and DST missing hours are retained. The original freeze "
+                "and failed attempt remain preserved.\n\n"
+                f"Definitive-only primary WAPE: "
+                f"{detail['definitive_only']['primary_wape_percent']}%. "
+                f"Excluded forecast instances: {detail['excluded_forecast_instances']}. "
+                f"Gate disagreement: {detail['gate_disagreement']}. "
+                "Both views use the same predictions, without refitting "
+                "or choosing the better view.\n"
+            )

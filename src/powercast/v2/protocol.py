@@ -46,14 +46,24 @@ def require_freeze(output=ROOT):
     if not path.exists():
         raise ValueError("Protected 2024 access requires a frozen development selection")
     value = json.loads(path.read_text())
+    from powercast.v2.amendment import amendment
+
+    approved = amendment(output)
     if value["protocol_sha256"] != sha256_file(DEFAULT_PROTOCOL):
         raise ValueError("Protocol differs from frozen selection")
     for name, expected in value["scientific_code_sha256"].items():
+        if approved and name in approved["code_sha256"]:
+            expected = approved["code_sha256"][name]
         if sha256_file(Path(name)) != expected:
             raise ValueError(f"Frozen scientific implementation changed: {name}")
     for name, expected in value.get("dependencies", {}).items():
         if importlib.metadata.version(name) != expected:
             raise ValueError(f"Frozen dependency changed: {name}")
+    if value.get("uv_lock_sha256") and sha256_file(Path("uv.lock")) != value["uv_lock_sha256"]:
+        raise ValueError("Dependency lock differs from frozen selection")
+    for name, expected in value.get("external_inputs_sha256", {}).items():
+        if sha256_file(Path(name)) != expected:
+            raise ValueError(f"Frozen external input changed: {name}")
     data_digest = value.get("development_data_sha256")
     if data_digest and sha256_file(output / "development_hourly.parquet") != data_digest:
         raise ValueError("Frozen development data changed")

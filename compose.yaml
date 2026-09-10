@@ -17,7 +17,7 @@ services:
       - ./artifacts/regional_release_v2:/app/research:ro
       - runs:/app/runtime
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/application')"]
       interval: 15s
       timeout: 5s
       retries: 3

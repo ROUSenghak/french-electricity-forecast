@@ -1,11 +1,17 @@
 # Dataset documentation
 
-Read the [current dataset PDF](../../output/pdf/project_dataset_documentation.pdf) or edit
+Current source-quality policy and execution evidence are in the
+[amendment guide](../source_quality_amendment.md) and
+[release index](../../reports/regional_release_v2/index.html).
+The existing PDF is a dated reference and predates the boundary-record amendment.
+
+
+Read the [dated dataset PDF snapshot](../../output/pdf/project_dataset_documentation.pdf) or edit
 [validation_layers.md](validation_layers.md).
 
 The PDF has two explicitly separated parts:
 
-- **Part A, 12 pages:** the current regional v2 four-layer validation guide, with concrete
+- **Part A, 12 pages:** the regional v2 four-layer validation guide, with concrete
   checks, failure dispositions, implementation references and learning examples.
 - **Part B, 25 pages:** the unchanged dataset dictionary dated 29 August 2026. Its national
   scope, one-hour feature contract, table of contents and printed page numbers remain historical.
