@@ -1,21 +1,25 @@
-"""Run: streamlit run src/powercast/dashboard/app.py."""
+"""Powercast: next-24-hour electricity demand for France's regions.
+
+Run: streamlit run src/powercast/dashboard/app.py (with the API on POWERCAST_API_URL).
+"""
 
 import os
 
 import httpx
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
-from powercast.dashboard.charts import demand_chart, error_chart
-from powercast.dashboard.experiments import render_experiments
-from powercast.dashboard.workspaces import (
-    historical_replay,
-    live_forecasts,
-    performance,
-    system_health,
-)
+from powercast.serving.experiment_data import REGIONS
 
 API_URL = os.environ.get("POWERCAST_API_URL", "http://127.0.0.1:8000").rstrip("/")
+PARIS = "Europe/Paris"
+INK, LIGHTGBM, CHRONOS, NAIVE = "#23364D", "#257de0", "#f47230", "#00b894"
+NAMES = {
+    "lightgbm": "LightGBM (deployed model)",
+    "chronos2": "Chronos-2 (research benchmark)",
+    "weekly_naive": "Same hour last week",
+}
 
 
 def api(method, path, **kwargs):
@@ -35,237 +39,597 @@ def api(method, path, **kwargs):
     st.stop()
 
 
-def number(value, suffix=""):
-    return "Unavailable" if value is None else f"{value:,.1f}{suffix}"
+def local(value):
+    value = pd.to_datetime(value, utc=True)
+    return value.dt.tz_convert(PARIS) if isinstance(value, pd.Series) else value.tz_convert(PARIS)
+
+
+def when(value):
+    return f"{local(value):%a %-d %b %Y, %H:%M}"
+
+
+def ago(value):
+    hours = (pd.Timestamp.now(tz="UTC") - pd.to_datetime(value, utc=True)) / pd.Timedelta(hours=1)
+    if hours < 1:
+        return "less than an hour ago"
+    if hours < 48:
+        return f"{hours:.0f} hours ago"
+    return f"{hours / 24:.0f} days ago"
+
+
+def mw(value):
+    return "—" if value is None or pd.isna(value) else f"{value:,.0f} MW"
+
+
+def pct(value, digits=1):
+    return "—" if value is None or pd.isna(value) else f"{value:.{digits}f} %"
+
+
+def region_picker(column=st):
+    return column.selectbox("Region", list(REGIONS), format_func=REGIONS.get, key="region")
+
+
+def figure(height=420, y_title="Demand (MW)", dates=True):
+    chart = go.Figure()
+    chart.update_layout(
+        template="plotly_white",
+        height=height,
+        margin=dict(l=10, r=10, t=40, b=10),
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+        font=dict(color=INK, size=13),
+        yaxis_title=y_title,
+    )
+    chart.update_xaxes(showgrid=False, tickformat="%H:%M\n%a %d %b" if dates else None)
+    chart.update_yaxes(gridcolor="#E7EDF2", tickformat=",")
+    return chart
+
+
+def line(chart, x, y, name, color, dash="solid"):
+    chart.add_scatter(
+        x=x,
+        y=y,
+        name=name,
+        mode="lines",
+        line=dict(color=color, width=2, dash=dash),
+        connectgaps=False,
+        hovertemplate="%{y:,.0f} MW",
+    )
+
+
+def band(chart, x, lower, upper, color, name):
+    chart.add_scatter(x=x, y=upper, line=dict(width=0), hoverinfo="skip", showlegend=False)
+    chart.add_scatter(
+        x=x,
+        y=lower,
+        name=name,
+        line=dict(width=0),
+        fill="tonexty",
+        fillcolor=color,
+        customdata=upper,
+        hovertemplate="%{y:,.0f} – %{customdata:,.0f} MW",
+    )
+
+
+# ---------------------------------------------------------------- Forecast
+
+
+def forecast_page():
+    st.title("Electricity demand forecast")
+    st.caption(
+        "Expected hourly electricity demand for the next 24 hours in each region of "
+        "mainland France. Times are French local time."
+    )
+    if not api("GET", "/capabilities")["live_storage"]:
+        st.info(
+            "No forecasts are stored on this machine yet. Start the live worker "
+            "(see the README) to produce one every hour. Meanwhile, **Historical analysis** "
+            "shows how the model performed on past days."
+        )
+        return
+    listing = api("GET", "/live/history/origins", params={"limit": 168})
+    origins = [row["origin"] for row in listing["origins"]]
+    if not origins:
+        st.info("No forecast has been issued yet. Start the live worker (see the README).")
+        return
+    left, right = st.columns(2)
+    region = region_picker(left)
+    issued = right.selectbox(
+        "Forecast issued at",
+        origins,
+        format_func=lambda o: when(o) + (" · latest" if o == origins[0] else ""),
+        help="Forecasts are issued every hour on the hour. Earlier ones stay unchanged.",
+    )
+    scheduled = pd.Timestamp(listing["scheduled_origin"])
+    issued_at = pd.Timestamp(issued)
+    if issued_at == scheduled:
+        st.markdown(":green-badge[Live] Current forecast, issued this hour.")
+    elif issued == origins[0]:
+        reason = (
+            "The live worker is running but has not issued this hour's forecast (it may have "
+            "started after the hour, or inputs were incomplete; see System status)."
+            if listing["worker_alive"]
+            else "The live worker is not running, so no new forecasts are being produced."
+        )
+        st.markdown(":orange-badge[Not current] Showing the most recent available forecast.")
+        st.warning(
+            f"{reason} This forecast was issued {when(issued)} ({ago(issued)}). "
+            f"The forecast for {when(scheduled)} is unavailable."
+        )
+    else:
+        st.markdown(f":gray-badge[Earlier forecast] Issued {ago(issued)}.")
+
+    view = api("GET", "/live/history/curve", params={"origin_ts_utc": issued})
+    rows = pd.DataFrame(view["rows"])
+    run = next((r for r in view["runs"] if r["region_code"] == region), None)
+    if run is None or rows.empty:
+        st.warning(
+            f"No forecast was produced for {REGIONS[region]} at this time "
+            "(its input data were incomplete). Choose another region or issue time."
+        )
+        return
+    rows = rows.loc[rows.region_code.eq(region)].sort_values("target_ts_utc")
+    rows["time"] = local(rows.target_ts_utc)
+    for column in ["prediction_mw", "lower_mw", "upper_mw", "target_load_mw"]:
+        rows[column] = pd.to_numeric(rows.get(column), errors="coerce")
+    history = pd.DataFrame(run["history"], columns=["target_ts_utc", "target_load_mw"])
+    history["time"] = local(history.target_ts_utc)
+    history = history.loc[history.time >= local(issued) - pd.Timedelta(hours=48)]
+
+    peak, low = rows.loc[rows.prediction_mw.idxmax()], rows.loc[rows.prediction_mw.idxmin()]
+    st.subheader(REGIONS[region])
+    st.markdown(
+        f"Demand is expected to peak at **{mw(peak.prediction_mw)}** around "
+        f"**{peak.time:%a %H:%M}** and to be lowest at **{mw(low.prediction_mw)}** around "
+        f"**{low.time:%a %H:%M}**."
+    )
+    chart = figure()
+    has_range = bool(rows[["lower_mw", "upper_mw"]].notna().all().all())
+    if has_range:
+        band(chart, rows.time, rows.lower_mw, rows.upper_mw, "rgba(37,125,224,.15)", "90 % range")
+    actual = pd.concat(
+        [history[["time", "target_load_mw"]], rows[["time", "target_load_mw"]]]
+    ).sort_values("time")
+    line(chart, actual.time, actual.target_load_mw, "Actual demand", INK)
+    line(chart, rows.time, rows.prediction_mw, "Forecast", LIGHTGBM)
+    chart.add_vline(x=local(issued), line=dict(color="#8795A6", dash="dot", width=1))
+    chart.add_annotation(
+        x=local(issued), y=1, yref="paper", text="Issued", showarrow=False, xanchor="left"
+    )
+    st.plotly_chart(chart, width="stretch")
+    observed = int(rows.target_load_mw.notna().sum())
+    if observed:
+        actual_note = f"Actual demand is shown for {observed} of the 24 forecast hours so far."
+    elif rows.time.max() > pd.Timestamp.now(tz=PARIS) - pd.Timedelta(hours=3):
+        actual_note = "Actual demand for the forecast hours is not published yet."
+    else:
+        actual_note = "Actual demand for these hours was not recorded by the live system."
+    if has_range:
+        st.caption(
+            "The shaded band is the range demand is expected to fall within 9 times out of 10, "
+            "based on the model's recent errors. In autumn 2026 tests it held 84 % of the time, "
+            "so read it as approximate. " + actual_note
+        )
+    else:
+        st.caption(actual_note)
+        st.info(
+            "**No uncertainty range for this forecast.** The range is estimated from at least "
+            "200 of the model's own errors over the previous 90 days, for each region and "
+            "forecast hour. The live worker has not run long enough recently to collect them; "
+            "the range returns after about nine days of continuous operation."
+        )
+    with st.expander("Hourly values"):
+        table = pd.DataFrame(
+            {
+                "Time (Paris)": rows.time.dt.strftime("%a %d %b %H:%M"),
+                "Forecast (MW)": rows.prediction_mw.round(0),
+                "Low (MW)": rows.lower_mw.round(0),
+                "High (MW)": rows.upper_mw.round(0),
+                "Actual (MW)": rows.target_load_mw.round(0),
+            }
+        )
+        st.dataframe(table, hide_index=True, width="stretch")
+        st.download_button(
+            "Download CSV",
+            rows.drop(columns=["time"]).to_csv(index=False),
+            file_name=f"powercast-{region}-{issued_at:%Y%m%dT%H%MZ}.csv",
+            mime="text/csv",
+        )
+    st.caption(
+        f"Model: LightGBM release {run['release_id'][:8]} · uses demand published up to "
+        f"two hours before issue (latest hour used: {when(run['latest_load_hour_utc'])})."
+    )
+
+
+# ---------------------------------------------------------------- Historical analysis
+
+
+def historical_page():
+    st.title("Historical analysis")
+    st.caption("How close were the forecasts to the demand that actually occurred?")
+    if not api("GET", "/capabilities")["retrospective_forecasts"]:
+        st.info(
+            "Retrospective forecasts are not available on this machine. Regenerate them with "
+            "`scripts/run_chronos2_benchmark.py` (see docs/chronos2_benchmark.md)."
+        )
+        return
+    meta = api("GET", "/benchmark/summary")
+    # The last target hour is midnight in Paris; the final full day is the one before it.
+    first, last = ((local(t) - pd.Timedelta(hours=1)).date() for t in meta["forecast_period"])
+    st.info(
+        f"**Retrospective test, not live forecasts.** The deployed model was run after the "
+        f"fact for every hour from {first:%-d %b} to {last:%-d %b %Y}, using only the data "
+        "it would have had at the time. It never saw these actual values during training."
+    )
+    if meta["forecasts_are_sample"]:
+        st.caption("Using the bundled sample: forecasts made 1 and 24 hours ahead only.")
+    a, b, c = st.columns([1, 1.2, 1])
+    region = region_picker(a)
+    period = b.date_input(
+        "Period",
+        value=(max(first, last - pd.Timedelta(days=13)), last),
+        min_value=first,
+        max_value=last,
+        format="DD/MM/YYYY",
+    )
+    horizons = meta["horizons_available"]
+    horizon = c.select_slider(
+        "Forecast made",
+        horizons,
+        value=24 if 24 in horizons else horizons[-1],
+        format_func=lambda h: f"{h} hour{'s' if h > 1 else ''} ahead",
+    )
+    compare = st.toggle("Compare with Chronos-2 (research benchmark)")
+    if len(period) != 2:
+        st.info("Choose an end date.")
+        return
+    start = pd.Timestamp(period[0], tz=PARIS)
+    end = pd.Timestamp(period[1], tz=PARIS) + pd.Timedelta(days=1)
+    data = api(
+        "GET",
+        "/benchmark/series",
+        params={
+            "region_code": region,
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "horizon_hours": horizon,
+        },
+    )
+    rows = pd.DataFrame(data["rows"])
+    if rows.empty:
+        st.info("No forecasts in this period.")
+        return
+    rows["time"] = local(rows.target_ts_utc)
+    score = data["scores"]["lightgbm"]
+    st.markdown(
+        f"In {REGIONS[region]}, forecasts made {horizon} hour{'s' if horizon > 1 else ''} "
+        f"ahead were off by **{pct(score['wape_percent'])}** of demand on average "
+        f"(about **{mw(score['mae_mw'])}** per hour) over this period."
+    )
+    chart = figure()
+    band(
+        chart,
+        rows.time,
+        rows.lightgbm_lower,
+        rows.lightgbm_upper,
+        "rgba(37,125,224,.15)",
+        "LightGBM 90 % range",
+    )
+    line(chart, rows.time, rows.target_load_mw, "Actual demand", INK)
+    line(chart, rows.time, rows.lightgbm, NAMES["lightgbm"], LIGHTGBM)
+    if compare:
+        line(chart, rows.time, rows.chronos2, NAMES["chronos2"], CHRONOS, dash="dash")
+    st.plotly_chart(chart, width="stretch")
+    models = ["lightgbm", "chronos2", "weekly_naive"] if compare else ["lightgbm", "weekly_naive"]
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Method": NAMES[m],
+                    "Average error (WAPE)": pct(data["scores"][m]["wape_percent"], 2),
+                    "Average error (MW)": mw(data["scores"][m]["mae_mw"]),
+                    "Bias (MW)": mw(data["scores"][m]["bias_mw"]),
+                    "Inside 90 % range": pct(
+                        100 * data["scores"][m]["interval"]["coverage"]
+                        if data["scores"][m].get("interval", {}).get("coverage") is not None
+                        else None
+                    ),
+                }
+                for m in models
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        "WAPE: total absolute error divided by total actual demand. Bias above zero means "
+        "the forecast was too high on average. Actual values from September onward are RTE "
+        "real-time figures and may still be revised."
+    )
+
+
+# ---------------------------------------------------------------- Model comparison
+
+
+def comparison_page():
+    st.title("Model comparison")
+    st.caption("How the forecasting methods compare on data none of them had seen.")
+    meta = api("GET", "/benchmark/summary")
+    summary, protected = meta["summary"], meta["protected_2024"]
+    if summary is None:
+        st.info("Benchmark results are not available on this installation.")
+        return
+    models = summary["models"]
+
+    def recent(m):
+        return pct(models[m]["equal_region_wape_percent"], 2)
+
+    coverage = summary["intervals"]
+    table = [
+        {
+            "Method": "LightGBM",
+            "Status": "Deployed (issues the live forecasts)",
+            "2024 test": pct(protected["lightgbm_wape_percent"], 2) if protected else "—",
+            "Sep–Dec 2026": recent("lightgbm"),
+            "Inside 90 % range (2026)": pct(100 * coverage["lightgbm"]["coverage"]),
+        },
+        {
+            "Method": "Chronos-2",
+            "Status": "Research benchmark, not deployed",
+            "2024 test": "Not run",
+            "Sep–Dec 2026": recent("chronos2"),
+            "Inside 90 % range (2026)": pct(100 * coverage["chronos2"]["coverage"]),
+        },
+        {
+            "Method": "Regional Ridge",
+            "Status": "Earlier reference model",
+            "2024 test": pct(protected["ridge_wape_percent"], 2) if protected else "—",
+            "Sep–Dec 2026": "Not run",
+            "Inside 90 % range (2026)": "—",
+        },
+        {
+            "Method": "Same hour last week",
+            "Status": "Simple baseline",
+            "2024 test": "Not run",
+            "Sep–Dec 2026": recent("weekly_naive"),
+            "Inside 90 % range (2026)": "—",
+        },
+    ]
+    st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch")
+    ci = summary["paired_chronos2_minus_lightgbm"]
+    st.markdown(
+        "Scores are average forecast error (WAPE, lower is better), averaged over the 12 "
+        "regions and all 24 forecast hours. "
+        "**2024 test**: a protected year used once, after the model choice was frozen. "
+        "**Sep–Dec 2026**: hourly forecasts from 11 Sep to 10 Dec 2026, after the deployed "
+        "model's training cutoff (9 Sep 2026), produced retrospectively for every method "
+        "with the same data rule."
+    )
+    st.markdown(
+        f"Chronos-2 was more accurate than the deployed model in autumn 2026: the 95 % "
+        f"confidence interval for the difference is {ci['lower_pp']:.2f} to "
+        f"{ci['upper_pp']:.2f} percentage points. It is still a research result. Deploying "
+        "it would require the same protocol as the current model: a frozen choice, a "
+        "protected test period and a live trial."
+    )
+
+    st.subheader("Error by how far ahead the forecast is made")
+    by_horizon = summary["horizon_wape_percent"]
+    chart = figure(height=360, y_title="WAPE (%)", dates=False)
+    for m, color in [("lightgbm", LIGHTGBM), ("chronos2", CHRONOS), ("weekly_naive", NAIVE)]:
+        values = by_horizon[m]
+        chart.add_scatter(
+            x=[int(h) for h in values],
+            y=list(values.values()),
+            name=NAMES[m],
+            mode="lines+markers",
+            line=dict(color=color, width=2),
+            marker=dict(size=8),
+            hovertemplate="%{y:.2f} %",
+        )
+    chart.update_xaxes(title="Hours ahead", dtick=2)
+    chart.update_yaxes(tickformat=".1f", rangemode="tozero")
+    st.plotly_chart(chart, width="stretch")
+    st.caption("Sep–Dec 2026. All regions pooled (total error ÷ total demand at each horizon).")
+
+    st.subheader("Error by region")
+    regional = pd.DataFrame(summary["regional_wape_percent"]).rename(index=REGIONS)
+    regional = regional.sort_values("lightgbm")
+    chart = figure(height=460, y_title="", dates=False)
+    for m, color in [("lightgbm", LIGHTGBM), ("chronos2", CHRONOS)]:
+        chart.add_bar(
+            y=regional.index,
+            x=regional[m],
+            name=NAMES[m],
+            orientation="h",
+            marker=dict(color=color, line=dict(color="white", width=2)),
+            hovertemplate="%{x:.2f} %",
+        )
+    chart.update_layout(barmode="group", hovermode="y unified", bargap=0.3)
+    chart.update_xaxes(title="WAPE (%)", showgrid=True, gridcolor="#E7EDF2")
+    st.plotly_chart(chart, width="stretch")
+    st.caption("Sep–Dec 2026, all 24 horizons.")
+
+    monthly = meta["monthly_aggregate_wape_percent"]
+    if monthly:
+        st.subheader("Error by month")
+        frame = pd.DataFrame(monthly)
+        frame.index = [pd.Timestamp(m + "-01").strftime("%B %Y") for m in frame.index]
+        chart = figure(height=320, y_title="WAPE (%)", dates=False)
+        for m, color in [("lightgbm", LIGHTGBM), ("chronos2", CHRONOS)]:
+            chart.add_bar(
+                x=frame.index,
+                y=frame[m],
+                name=NAMES[m],
+                marker=dict(color=color, line=dict(color="white", width=2)),
+                hovertemplate="%{y:.2f} %",
+            )
+        chart.update_layout(barmode="group", bargap=0.3)
+        st.plotly_chart(chart, width="stretch")
+        st.caption(
+            "All regions pooled, by target month. December covers 1–11 December only; "
+            "demand rises and becomes harder to predict as winter starts."
+        )
+    st.caption(f"Results source: {meta['summary_source']}. Details: docs/chronos2_benchmark.md.")
+
+
+# ---------------------------------------------------------------- About
+
+
+ABOUT = """
+### What this application does
+
+It forecasts hourly electricity demand (in megawatts) for the 12 regions of mainland
+France, for each of the next 24 hours. A new forecast is issued every hour.
+
+### Data
+
+- **Electricity demand**: RTE's open éCO2mix regional data, read from the ODRÉ platform.
+  Recent values are real-time figures that RTE may later revise.
+- **Calendar**: official French public holidays and school holidays.
+- No weather data is used.
+
+### Method
+
+- The deployed model is **LightGBM** (gradient-boosted decision trees), with one model
+  per forecast hour (1 to 24 hours ahead), shared across regions.
+- It uses the time of day, day of week, season, holidays and recent demand. To mimic real
+  publication delays, it only uses demand published **at least two hours** before the
+  forecast is issued.
+- The **90 % range** comes from the model's errors over the previous 90 days. It is an
+  estimate, not a guarantee.
+- The model was chosen on 2021–2023 data, tested once on the protected year 2024, and
+  retrained on data up to 9 September 2026.
+
+### Three kinds of forecast in this application
+
+- **Live forecasts** (Forecast page): issued in real time by the running worker and never
+  changed afterwards.
+- **Earlier live forecasts** (Forecast page, *Forecast issued at*): the same forecasts,
+  kept with the actual demand that followed.
+- **Retrospective tests** (Historical analysis and Model comparison): models run after the
+  fact on past dates, using only the data that would have been available at the time.
+
+### Limitations
+
+- This is a research and portfolio project, not an operational forecasting service.
+- In autumn 2026, the 90 % range contained actual demand only 84 % of the time.
+- Chronos-2, a pretrained model, was more accurate in autumn 2026 but has only been tested
+  retrospectively on one season. It is not deployed.
+- The live trial is incomplete: the worker only produces forecasts while it is running.
+- Accuracy is lower in winter and around holidays, when demand changes fastest.
+
+### Glossary
+
+- **WAPE**: total absolute error divided by total actual demand. 4 % means the forecasts
+  were off by 4 % of demand on average.
+- **Hours ahead**: the time between issuing a forecast and the hour it predicts.
+- **Bias**: average forecast minus actual; positive means forecasts were too high.
+"""
+
+
+def about_page():
+    st.title("About")
+    st.markdown(ABOUT)
+
+
+# ---------------------------------------------------------------- System status
+
+
+def status_page():
+    st.title("System status")
+    st.caption("Technical checks for maintainers.")
+    caps = api("GET", "/capabilities")
+    catalog = api("GET", "/live/catalog")
+    release = catalog["active_release"]
+    if release:
+        st.markdown(
+            f"**Active model**: LightGBM release `{release['release_id'][:12]}` · "
+            f"status `{release['status']}` · trained on data to {when(release['fit_cutoff'])} "
+            f"· packaged {when(release['created_at'])}"
+        )
+    else:
+        st.error(f"No verified active model. {catalog.get('detail', '')}")
+    if not caps["live_storage"]:
+        st.warning("No live database on this machine. Start the worker to create one.")
+    else:
+        health = api("GET", "/live/health")
+        if health["worker_alive"]:
+            st.success(f"Live worker running · last heartbeat {when(health['worker_heartbeat'])}")
+        else:
+            beat = health["worker_heartbeat"]
+            st.error(
+                "Live worker not running"
+                + (f" · last heartbeat {when(beat)} ({ago(beat)})" if beat else "")
+            )
+        audit = health["seven_day_evidence"]["prospective_audit"]
+        st.write(
+            f"Saved forecasts: {health['saved_forecasts']:,} (one per region per hour). "
+            + (
+                f"Seven-day live trial from {when(audit['start'])}: "
+                f"{audit.get('successful_jobs', 0):,} of {audit.get('jobs_due_so_far', 0):,} "
+                "scheduled forecasts succeeded."
+                if audit.get("start")
+                else "The seven-day live trial has not started."
+            )
+        )
+        fresh = pd.DataFrame(health["freshness"])
+        if len(fresh):
+            st.subheader("Latest demand data")
+            st.dataframe(
+                pd.DataFrame(
+                    {
+                        "Region": fresh.region.map(REGIONS),
+                        "Latest hour (Paris)": local(fresh.latest_hour).dt.strftime(
+                            "%a %d %b %H:%M"
+                        ),
+                        "Age (hours)": fresh.load_age_hours,
+                        "Status": fresh.status,
+                    }
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+        jobs = pd.DataFrame(health["recent_jobs"])
+        if len(jobs):
+            st.subheader("Recent scheduled jobs")
+            st.dataframe(
+                jobs.groupby("status").size().rename("Count").rename_axis("Status").reset_index(),
+                hide_index=True,
+            )
+            st.caption(
+                "`missed`: the worker was not running at that hour (forecasts are never "
+                "backdated). `revision_fetch_failed` with 'no records' means RTE has not yet "
+                "published consolidated data for the last 60 days."
+            )
+            with st.expander("Job log (latest 288)"):
+                st.dataframe(jobs, hide_index=True, width="stretch")
+    with st.expander("Service capabilities"):
+        st.json(caps)
+    if st.button("Refresh"):
+        st.rerun()
 
 
 def main():
-    st.set_page_config(
-        page_title="Powercast · Electricity control tower", page_icon="⚡", layout="wide"
-    )
-    st.markdown(
-        "<style>.stMainBlockContainer{padding-top:2rem;padding-bottom:2rem}"
-        "h1{font-size:2rem!important}h2{font-size:1.5rem!important}</style>",
-        unsafe_allow_html=True,
-    )
-    st.markdown("**POWERCAST / ELECTRICITY INTELLIGENCE**")
-    st.title("Electricity consumption control tower")
-    pages = {
-        "live": "Live forecasts",
-        "replay": "Historical replay",
-        "performance": "Model performance",
-        "health": "System health",
-        "archive": "Research and archive",
-    }
-    requested = st.query_params.get("page", "live")
-    if "navigation" not in st.session_state:
-        st.session_state.navigation = requested if requested in pages else "live"
-    workspace = st.sidebar.radio("Workspace", list(pages), format_func=pages.get, key="navigation")
-    st.query_params["page"] = workspace
-    if workspace != "archive":
+    st.set_page_config(page_title="Powercast · French electricity demand", page_icon="⚡")
+    # Keep the shared region choice when a page without the selector is shown.
+    if "region" in st.session_state:
+        st.session_state.region = st.session_state.region
+    else:
+        st.session_state.region = "11"
+    page = st.navigation(
         {
-            "live": live_forecasts,
-            "replay": historical_replay,
-            "performance": performance,
-            "health": system_health,
-        }[workspace](api)
-        return
-    st.info("Historical archive. These models do not generate the current live forecasts.")
-    archive = st.sidebar.radio(
-        "Archived workspace", ["Serving replay · Ridge", "Regional experiments"]
+            "": [
+                st.Page(forecast_page, title="Forecast", default=True),
+                st.Page(historical_page, title="Historical analysis", url_path="history"),
+                st.Page(comparison_page, title="Model comparison", url_path="models"),
+                st.Page(about_page, title="About", url_path="about"),
+            ],
+            "Technical": [st.Page(status_page, title="System status", url_path="status")],
+        },
+        position="top",
     )
-    if archive == "Regional experiments":
-        render_experiments(api)
-        return
-    if not api("GET", "/capabilities")["legacy_replay"]:
-        st.warning("Legacy Ridge replay artifacts are unavailable. Live forecasts remain separate.")
-        return
-    render_ridge_replay()
-
-
-def render_ridge_replay():
-    st.caption("Historical replay · Île-de-France · 24 hourly forecasts · Regional Ridge")
-    catalog = api("GET", "/catalog")
-    health = api("GET", "/health/ready")
-    origins = pd.to_datetime(catalog["origins"], utc=True)
-    dates = sorted(set(origins.date))
-    default = pd.Timestamp("2023-01-10").date()
-    default = default if default in dates else dates[0]
-
-    with st.sidebar:
-        st.header("Forecast workspace")
-        st.selectbox("Region", [catalog["region_name"]], disabled=True)
-        date = st.date_input(
-            "Forecast date (UTC)", value=default, min_value=dates[0], max_value=dates[-1]
-        )
-        hours = [o.isoformat() for o in origins if o.date() == date]
-        if hours:
-            origin = st.selectbox(
-                "Forecast hour (UTC)",
-                hours,
-                format_func=lambda x: pd.Timestamp(x).strftime("%H:%M UTC"),
-            )
-            generate = st.button("Generate forecast", type="primary", width="stretch")
-        else:
-            st.warning("No usable origins on this date: required historical inputs are missing.")
-            generate = False
-            origin = None
-        st.divider()
-        show_actuals = st.toggle("Reveal actuals and errors", value=True)
-        st.caption(
-            "Actuals after issuance are shown only for retrospective review. "
-            "They never enter the model."
-        )
-        st.success("API ready · historical data")
-        st.caption("Model: Ridge · α = 100\n\nInputs: demand history + calendar")
-
-    if generate or ("run" not in st.session_state and origin):
-        with st.spinner("Generating and saving the 24-hour forecast…"):
-            st.session_state.run = api(
-                "POST",
-                "/forecasts",
-                json={"region_code": catalog["region_code"], "origin_ts_utc": origin},
-            )
-    overview, saved, methodology = st.tabs(
-        ["Forecast explorer", "Saved runs & health", "How it works"]
-    )
-    with overview:
-        if "run" not in st.session_state:
-            st.info("Choose an available date to generate a forecast.")
-        else:
-            run = st.session_state.run
-            prediction = pd.DataFrame(run["predictions"])
-            peak = prediction.loc[prediction.prediction_mw.idxmax()]
-            issued = pd.Timestamp(run["origin_ts_utc"])
-            st.subheader(f"Forecast issued {issued:%d %b %Y · %H:%M UTC}")
-            st.caption(
-                f"{issued.tz_convert('Europe/Paris'):%H:%M %Z} in Paris · "
-                f"Saved run {run['run_id'][:12]}"
-            )
-            if origin and pd.Timestamp(origin) != issued:
-                st.info(
-                    "The displayed run is unchanged. Select Generate forecast "
-                    "to apply your new date and hour."
-                )
-            cards = st.columns(3)
-            cards[0].metric("Forecast peak", number(float(peak.prediction_mw), " MW"))
-            cards[1].metric(
-                "Peak hour (UTC)", pd.Timestamp(peak.target_ts_utc).strftime("%d %b · %H:%M")
-            )
-            cards[2].metric("Forecast coverage", f"{len(prediction)} / 24 hours")
-            st.plotly_chart(demand_chart(run, show_actuals), width="stretch", key="demand")
-            st.caption(
-                "48 hours of observed history → 24 forecast hours. Target h=1 begins "
-                "one hour after issuance; no h=0 prediction is supplied."
-            )
-            if show_actuals:
-                metrics = run["metrics"]
-                st.subheader("How close was this forecast?")
-                cards = st.columns(4)
-                for card, label, key, suffix in zip(
-                    cards,
-                    ["MAE", "RMSE", "WAPE", "Bias"],
-                    ["mae_mw", "rmse_mw", "wape_percent", "bias_mw"],
-                    [" MW", " MW", "%", " MW"],
-                    strict=True,
-                ):
-                    card.metric(label, number(metrics[key], suffix))
-                st.caption(
-                    f"This run only · {metrics['observed_hours']} / "
-                    f"{metrics['expected_hours']} observed target hours · "
-                    "Missing actuals are excluded, never imputed."
-                )
-                st.plotly_chart(error_chart(run), width="stretch", key="errors")
-                st.caption(
-                    "Positive error means overprediction; negative means underprediction. "
-                    "These are individual errors, "
-                    "not average error by horizon across the benchmark."
-                )
-            else:
-                st.info(
-                    "Actuals and accuracy are hidden. You are viewing the forecast as a prediction."
-                )
-            with st.expander("Hourly values & download"):
-                columns = ["target_ts_utc", "horizon_hours", "prediction_mw"]
-                if show_actuals:
-                    columns += ["target_load_mw", "error_mw"]
-                st.dataframe(prediction[columns], hide_index=True, width="stretch")
-                st.download_button(
-                    "Download displayed hours (CSV)",
-                    prediction[columns].to_csv(index=False),
-                    file_name=f"powercast-{issued:%Y%m%dT%H}-UTC.csv",
-                    mime="text/csv",
-                )
-    with saved:
-        st.subheader("Forecasts you can return to")
-        runs = api("GET", "/runs")
-        if runs:
-            choices = {r["run_id"]: r for r in runs}
-            selected = st.selectbox(
-                "Saved forecast",
-                list(choices),
-                format_func=lambda x: (
-                    f"{pd.Timestamp(choices[x]['origin_ts_utc']):%d %b %Y %H:%M UTC} · {x[:12]}"
-                ),
-            )
-            if st.button("Open saved forecast"):
-                st.session_state.run = api("GET", f"/runs/{selected}")
-                st.rerun()
-            st.dataframe(pd.DataFrame(runs), hide_index=True, width="stretch")
-        else:
-            st.info("No forecasts have been saved yet.")
-        st.subheader("Service and data status")
-        # Refresh after any forecast request so counters include the displayed run.
-        health = api("GET", "/health/ready")
-        a, b, c = st.columns(3)
-        a.metric("API", health["status"].title())
-        b.metric("Saved runs", health["saved_runs"])
-        c.metric("Load age at replay origin", "1 hour")
-        st.caption(
-            "The one-hour age is the historical availability assumption, "
-            "not a measurement of live RTE publication delay. "
-            "This service loads a fixed snapshot at startup."
-        )
-        st.write(
-            f"Replay catalogue: {len(origins):,} origins, "
-            f"{origins.min():%d %b %Y} to {origins.max():%d %b %Y}."
-        )
-        st.write(
-            "Snapshot prepared: "
-            f"{pd.Timestamp(catalog['snapshot']['prepared_at_utc']):%d %b %Y %H:%M UTC}"
-        )
-        if health["recent_attempts"]:
-            st.dataframe(pd.DataFrame(health["recent_attempts"]), hide_index=True, width="stretch")
-        with st.expander("Model and source provenance"):
-            st.json({key: value for key, value in catalog.items() if key != "origins"})
-    with methodology:
-        st.subheader("From a fitted model to a working service")
-        st.markdown("""
-**Prepared historical inputs → API → saved forecast → dashboard → retrospective scoring.**
-
-The API loads 24 fitted Ridge pipelines, one per forecast horizon. Each pipeline includes
-the scaler and encoder used during training. It reuses 168 hours of past demand and
-known calendar features. There is no training when you click Generate forecast.
-
-**Forecast origin** is the time the prediction is assumed to be issued. **Target time**
-is the hour being predicted. The run's creation timestamp records when you replayed it today.
-
-**MAE:** mean absolute error in MW. **RMSE:** gives large errors more weight.
-**WAPE:** sum of absolute errors divided by sum of absolute actual demand, × 100.
-**Bias:** average forecast minus actual. A zero bias can hide large cancelling errors.
-
-These scores describe the selected 24-hour forecast, not the model's full development accuracy.
-The model was selected using development data; this replay is not an untouched final test.
-
-The baseline uses demand and calendar only. Weather remains a separately evaluated challenger.
-Population is not a predictor. Historical definitive observations are a proxy for the
-values available in real time. The original Ridge replay excludes 2024; the separate
-Historical replay page reads frozen 2024 evidence.
-
-**Try it:** hide actuals, inspect the predicted peak, then reveal actuals. Find the horizon
-with the largest error and compare it with MAE. Change the date, generate a new run, and
-reopen the first run from Saved runs to see why retaining forecasts matters.
-""")
+    page.run()
 
 
 if __name__ == "__main__":

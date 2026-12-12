@@ -15,6 +15,7 @@ services:
       - ./artifacts/control_tower/replay:/app/replay:ro
       - ./artifacts/control_tower/experiments:/app/experiments:ro
       - ./artifacts/regional_release_v2:/app/research:ro
+      - ./artifacts/chronos2:/app/artifacts/chronos2:ro
       - runs:/app/runtime
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/application')"]

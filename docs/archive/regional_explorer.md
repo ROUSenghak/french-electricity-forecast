@@ -7,7 +7,7 @@ fold, and horizons +1 through +24 hours. It does not retrain models or issue new
 
 ## Start and prepare
 
-See [control_tower.md](control_tower.md) for the existing serving prerequisites.
+See [control_tower.md](control_tower_2026_09.md) for the existing serving prerequisites.
 Prepare the additional explorer snapshot and launch both services:
 
 ```bash

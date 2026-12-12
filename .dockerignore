@@ -9,5 +9,8 @@
 !configs/
 !configs/regional_release_v2.yaml
 !configs/calendar.yaml
+!data/sample/
+!data/sample/**
+!docs/chronos2_evidence.json
 **/__pycache__
 **/*.pyc

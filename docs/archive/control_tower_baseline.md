@@ -2,7 +2,7 @@
 
 # Electricity consumption control tower — baseline
 
-The linked [regional experiment explorer](../regional_explorer.md) adds a France map,
+The linked [regional experiment explorer](regional_explorer.md) adds a France map,
 forecast/observation series, target-hour slider and error grid for the existing 12-region
 benchmark. It is a historical evidence workspace; the serving pipeline below continues
 to generate and save Île-de-France forecasts.
@@ -11,7 +11,7 @@ This is a local, working historical replay platform for Île-de-France. It conne
 existing regional Ridge bundle to a FastAPI service, a persistent run store, and a Streamlit
 dashboard. It does not retrain the model during a request. It does not forecast live demand.
 
-See [the next-release plan](../control_tower_next_release.md) for staged improvements,
+See [the next-release plan](control_tower_next_release.md) for staged improvements,
 acceptance tests, and the storage-failure case identified during the follow-up review.
 
 ## Start here

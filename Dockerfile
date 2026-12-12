@@ -7,6 +7,8 @@ COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 COPY .streamlit ./.streamlit
 COPY configs/regional_release_v2.yaml configs/calendar.yaml ./configs/
+COPY data/sample ./data/sample
+COPY docs/chronos2_evidence.json ./docs/
 RUN uv sync --locked --no-dev --extra platform --no-editable
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 RUN useradd --create-home powercast && mkdir -p /app/runtime && chown powercast /app/runtime

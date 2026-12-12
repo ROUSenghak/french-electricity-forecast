@@ -1,7 +1,7 @@
 # Next release plan: reliable operation before live forecasting
 
 This is the historical baseline roadmap. Current product consolidation follows the
-[consolidation plan](control_tower_consolidation_plan.md) and [current guide](control_tower.md). The regional v2 transition is now governed by the
+[consolidation plan](control_tower_consolidation_plan.md) and [current guide](control_tower_2026_09.md). The regional v2 transition is now governed by the
 [source-quality amendment and runbook](source_quality_amendment.md); see
 [current execution evidence](../reports/regional_release_v2/index.html) for completed work and
 remaining final-evaluation/pilot stages. Dated verification results below are not live status.
@@ -26,7 +26,7 @@ pipeline remains separate; regional model comparisons are development experiment
 
 The model bundle, replay snapshot and reports are generated artifacts, not source code.
 The platform files are still uncommitted working-tree changes on top of `d31b7ff` at review
-time. Preserve them. See [the baseline guide](control_tower.md) for current launch commands.
+time. Preserve them. See [the baseline guide](control_tower_2026_09.md) for current launch commands.
 
 The next release should answer: **Can I start the application predictably, trust its run
 status, and recover from a failure without losing or duplicating forecasts?**

@@ -38,7 +38,10 @@ def main():
 
         for port in (8000, 8501):
             with socket.socket() as probe:
-                probe.bind(("127.0.0.1", port))
+                try:
+                    probe.bind(("127.0.0.1", port))
+                except OSError:
+                    sys.exit(f"Port {port} is in use. Is the application already running?")
         children.append(
             subprocess.Popen(
                 [

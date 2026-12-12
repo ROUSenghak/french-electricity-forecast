@@ -275,9 +275,16 @@ def exploration_router(root, evidence):
                 "GROUP BY origin ORDER BY origin DESC LIMIT ?",
                 (stop.isoformat(), limit),
             ).fetchall()
+            heartbeat = db.execute("SELECT value FROM state WHERE key='heartbeat'").fetchone()
+        heartbeat = heartbeat[0] if heartbeat else None
         return {
             "checked_at": now.isoformat(),
             "scheduled_origin": now.floor("h").isoformat(),
+            "worker_heartbeat": heartbeat,
+            # Same 90-second rule as LiveStore.health.
+            "worker_alive": bool(
+                heartbeat and (now - pd.Timestamp(heartbeat)).total_seconds() <= 90
+            ),
             "origins": [dict(r) for r in rows],
             "next_before": rows[-1]["origin"] if rows else None,
         }

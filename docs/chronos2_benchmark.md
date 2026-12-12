@@ -28,7 +28,7 @@ question is whether it can compete with the platform's tuned LightGBM release.
 
 Chronos-2 minus LightGBM: 95 % paired bootstrap interval −0.88 to −0.19 percentage points.
 
-| WAPE by month | Sep | Oct | Nov | Dec (1–11) |
+| Aggregate WAPE by target month (UTC) | Sep | Oct | Nov | Dec (1–11) |
 | --- | --- | --- | --- | --- |
 | LightGBM | 2.94 % | 3.50 % | 4.28 % | 5.02 % |
 | Chronos-2 | 2.24 % | 3.12 % | 4.13 % | 3.95 % |
@@ -36,7 +36,9 @@ Chronos-2 minus LightGBM: 95 % paired bootstrap interval −0.88 to −0.19 perc
 ## Observations
 
 - Chronos-2 has lower WAPE than the release in all 12 regions, in every month and at all 24
-  horizons (h1 2.10 % vs 2.79 %, h24 4.34 % vs 4.63 %). The paired interval excludes zero.
+  horizons (aggregate WAPE h1 2.10 % vs 2.79 %, h24 4.34 % vs 4.63 %). The paired interval
+  excludes zero. The monthly and per-horizon figures pool all regions (aggregate WAPE); the
+  headline score is the mean of the 12 regional WAPEs.
 - The gap is largest at short horizons, where recent dynamics matter most. It is smallest in
   November, when demand rises into winter.
 - Both models are worse than on the protected 2024 test (LightGBM 3.66 %). This window covers the
