@@ -43,7 +43,6 @@ with its [evidence file](docs/chronos2_evidence.json).
 - Tests: 179 pass. 9 skip because they need those generated artifacts (full RTE archive, regional
   benchmark, weather comparison, combined experiment, parameter study, replay snapshots,
   canonical feature artifacts).
-- `src/powercast/api/__init__ 2.py` and `tmp/pdfs/` are leftovers kept pending cleanup.
 
 ## Documentation
 
