@@ -1,17 +1,56 @@
-# French Electricity Demand Forecasting Platform
+# French Electricity Demand Forecasting
 
-Open the **[control tower guide](docs/control_tower.md)** for the current interface and startup
-commands. The dashboard defaults to **Live forecasts** using the active LightGBM release.
-Historical replay reads saved 2024 predictions; Ridge remains a matched reference and archive.
+Hourly electricity demand (MW) for 12 metropolitan French regions, forecast 1–24 hours ahead from
+RTE demand published up to two hours before each forecast. This is a scientific and portfolio
+project, not a production system.
 
-- [Model guide and teaching notes](docs/control_tower_model_guide.md)
-- [Current status and final evidence](reports/regional_release_v2/index.html)
-- [Repository and artifact map](docs/repository_map.md)
-- [Consolidation plan](docs/control_tower_consolidation_plan.md)
+## Results
+
+Scores are mean regional WAPE (lower is better). The forecasts compared in each window are identical across models.
+
+| Evaluation | LightGBM release | Chronos-2 (zero-shot) | Reference |
+| --- | --- | --- | --- |
+| Protected 2024 test, tested once after freezing the choice | **3.66 %**, intervals 88.5 % | – | Regional Ridge 4.87 % |
+| Sep–Dec 2026, after the release's training cutoff | 4.21 %, intervals 83.9 % | **3.69 %**, intervals 85.8 % | Weekly naive 7.77 % |
+
+Sources: the release decision record, and [the Chronos-2 benchmark](docs/chronos2_benchmark.md)
+with its [evidence file](docs/chronos2_evidence.json).
+
+## Conclusion
+
+- A pooled LightGBM with calendar and lagged-demand features beat regional Ridge on the protected
+  2024 year. The paired 95 % interval was −1.38 to −1.08 percentage points, and it passed every
+  predeclared gate. It remains the project's release.
+- With no training on French data, Chronos-2 was more accurate than that release on autumn 2026 in
+  all 12 regions, every month and all 24 horizons. The paired 95 % interval was −0.88 to −0.19 pp.
+  It stays a research challenger: promoting it would need the same protocol (frozen choice,
+  protected period, shadow pilot).
+
+**Limitations.**
+- The Chronos-2 comparison covers one season and one context length, scored against provisional
+  real-time actuals.
+- Neither model reached nominal 90 % interval coverage in autumn 2026, and LightGBM fell below the
+  85 % gate.
+- No weather inputs are used.
+- Live validation is incomplete. The shadow worker ran for 15 hours on 2026-09-10 (192 forecasts)
+  and then stopped, so the required seven-day pilot never took place.
+
+## What a fresh checkout contains
+
+- Generated artifacts (`artifacts/`, `reports/`) and raw data are Git-ignored. The final-evidence
+  and replay views report them as unavailable until they are regenerated. The release package
+  lives in the local runtime (`~/Library/Application Support/Powercast/runtime`).
+- Tests: 179 pass. 9 skip because they need those generated artifacts (full RTE archive, regional
+  benchmark, weather comparison, combined experiment, parameter study, replay snapshots,
+  canonical feature artifacts).
+
+## Documentation
+
+- [Control tower guide](docs/control_tower.md) and [model guide](docs/control_tower_model_guide.md)
+- [Regional release runbook](docs/regional_release_v2.md) and [repository map](docs/repository_map.md)
 - [Source-quality amendment](docs/source_quality_amendment.md)
 
-The local shadow pilot is collecting prospective evidence. Historical scores do not establish
-live or seasonal reliability; use timestamped status rather than this document for progress.
+## Background
 
 A reproducible project for forecasting metropolitan French electricity demand over the
 next 24 elapsed hours. The methodological contract lives in
@@ -37,9 +76,8 @@ into schema/structure, data quality, ML-specific checks and pipeline gates. Its
 and distinguish enforced controls from proposed improvements.
 
 The dashboard has **Live forecasts**, **Historical replay**, **Model performance**,
-**System health**, and **Research and archive** workspaces. Run `python scripts/run_control_tower.py --live-worker`
-in the configured platform environment. Live forecasts require a verified active package;
-pending releases and missed jobs are shown explicitly.
+**System health**, and **Research and archive** workspaces. Live forecasts need a verified active
+release and a running worker (`--live-worker`); missed jobs are shown explicitly.
 
 Optional [3D forecast profiles and regional error radar](docs/forecast_perspectives.md) extend
 the regional workspaces. They share the selected forecast origin, preserve missing data, and
@@ -56,6 +94,11 @@ uv run pytest
 
 `uv` reads `.python-version`, creates `.venv`, installs the project in editable mode, and
 uses the committed `uv.lock` for reproducible resolution.
+
+On Apple Silicon, use a native arm64 `uv`. An Intel (Rosetta) `uv` builds an x86_64 `.venv` whose
+LightGBM cannot load Homebrew's arm64 `libomp`. In an iCloud-synced folder (such as Desktop),
+iCloud marks `.venv/**/*.pth` hidden and Python then cannot import `powercast`; keep the
+environment outside iCloud, e.g. `export UV_PROJECT_ENVIRONMENT=~/.venvs/powercast`.
 
 ## RTE ingestion
 
@@ -313,24 +356,27 @@ Generated weather findings and PNG/PDF plots live in `reports/regional_weather_c
 
 ## Electricity consumption control tower
 
-Run the local historical replay platform with the existing Île-de-France Ridge bundle:
-
 ```bash
 uv sync --locked --extra platform
-uv run --extra platform python scripts/run_control_tower.py
+uv run python scripts/run_control_tower.py
 ```
 
-Open <http://127.0.0.1:8501> for the forecast explorer, accuracy charts, saved runs and
-service status. This baseline uses real 2023 development data and is explicitly historical
-replay. See [the control-tower learning guide](docs/control_tower.md) for first-time artifact
-preparation, API examples, Docker Compose, verification, and exercises.
+Open <http://127.0.0.1:8501>. The dashboard opens on **Live forecasts** from the active
+LightGBM release in the local runtime. Historical replay, the original Île-de-France Ridge bundle
+and the regional experiments are optional; missing artifacts are reported, not faked. See
+[the control tower guide](docs/control_tower.md) and [the regional explorer guide](docs/regional_explorer.md).
 
-The **Regional experiments** workspace links a France map, forecast/observation series,
-target-hour slider and region × horizon error grid using the existing six-model,
-12-region benchmark. Prepare its optional snapshot with
-`uv run --extra platform python -m powercast.serving.experiment_data`.
-See [the regional explorer guide](docs/regional_explorer.md) for sources, controls,
-metrics and a learning exercise. The serving replay remains Île-de-France only.
+## Chronos-2 zero-shot benchmark
+
+[Notebook 07](notebooks/07_chronos2_zero_shot.ipynb) is the original Colab experiment.
+[The benchmark note](docs/chronos2_benchmark.md) compares Chronos-2 with the active LightGBM
+release on the same cohort, using data that neither model had seen. Chronos-2 runs in an overlay,
+so `uv.lock` and the frozen release stay unchanged:
+
+```bash
+uv run --with chronos-forecasting==3.0.0 --with torch==2.15.0 --with transformers==5.27.1 \
+    python scripts/run_chronos2_benchmark.py --end 2026-12-12T00:00Z
+```
 
 ## Layout
 

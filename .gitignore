@@ -11,6 +11,7 @@ venv/
 .env
 .DS_Store
 .ipynb_checkpoints/
+tmp/
 
 # Immutable source downloads stay local; retain directory documentation.
 data/raw/**/*

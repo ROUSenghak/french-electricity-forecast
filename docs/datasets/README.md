@@ -46,7 +46,7 @@ The immutable source appendix is
 [archive/project_dataset_documentation_2026-08-29.pdf](archive/project_dataset_documentation_2026-08-29.pdf).
 Do not replace it with the merged output. The builder checks its 25 pages, then verifies
 appended page content streams, extracted text, page dimensions and annotation counts before
-atomically replacing the output PDF. The older scratch builder in `tmp/pdfs/` is not used.
+atomically replacing the output PDF. Scratch files go to the Git-ignored `tmp/`.
 
 ## Verification
 

@@ -1,0 +1,247 @@
+{
+  "run": {
+    "date": "2026-12-12",
+    "command": "scripts/run_chronos2_benchmark.py --end 2026-12-12T00:00Z",
+    "hardware": "Apple M1, macOS 26.5.2, torch MPS",
+    "checkpoint": {
+      "model": "amazon/chronos-2",
+      "revision": "29ec3766d36d6f73f0696f85560a422f50e8498c"
+    },
+    "versions": {
+      "chronos-forecasting": "3.0.0",
+      "torch": "2.15.0",
+      "transformers": "5.27.1",
+      "lightgbm": "4.7.0",
+      "scikit-learn": "1.9.0",
+      "numpy": "2.5.2",
+      "pandas": "2.3.3",
+      "joblib": "1.6.0"
+    }
+  },
+  "checks": {
+    "scores_recomputed_independently_from_predictions": true,
+    "chronos2_rerun_24_origins_max_abs_diff_mw": 0.001,
+    "realtime_redownload_hourly_values_identical": true,
+    "note": "Raw real-time export bytes differ between downloads (row order); aggregated hourly values matched exactly."
+  },
+  "local_files_sha256": {
+    "raw": [
+      {
+        "file": "raw/eco2mix-regional-cons-def/20261212T174814823703Z.json",
+        "sha256": "6c14e6c953d8537afcfbeecede2293ac77e55edac4fa4b239ed26e1b2c08671f",
+        "retrieved_at": "2026-12-12T17:48:14.823703+00:00",
+        "url": "https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets/eco2mix-regional-cons-def/exports/json?where=date_heure+%3E%3D+date%272026-08-11T22%3A00%3A00%2B00%3A00%27+AND+date_heure+%3C+date%272026-12-12T00%3A00%3A00%2B00%3A00%27&select=code_insee_region%2Cdate_heure%2Cdate%2Cheure%2Cconsommation%2Cnature&timezone=UTC"
+      },
+      {
+        "file": "raw/eco2mix-regional-tr/20261212T174829842467Z.json",
+        "sha256": "ae8c6b3d47574c21785a5923fec2f6924fd85435763c7438d48d53886dde2bb8",
+        "retrieved_at": "2026-12-12T17:48:29.842467+00:00",
+        "url": "https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets/eco2mix-regional-tr/exports/json?where=date_heure+%3E%3D+date%272026-08-11T22%3A00%3A00%2B00%3A00%27+AND+date_heure+%3C+date%272026-12-12T00%3A00%3A00%2B00%3A00%27&select=code_insee_region%2Cdate_heure%2Cdate%2Cheure%2Cconsommation%2Cnature&timezone=UTC"
+      }
+    ],
+    "hourly.parquet": "ed5543a951f407ef4c7bdb44570cf2e6cb574dc857dabdf42352513063bb7e5d",
+    "chronos2.parquet": "bd387d5f2df242afa75dc0bbdd5cb960cf238fff2b590010c2ca91d28366ff1c",
+    "predictions.parquet": "4e3ccf9445b30196f614f4c5920e585b583cd8d0ff0871ba43a09eaa572cae6c"
+  },
+  "summary": {
+    "context_hours": 720,
+    "fit_cutoff": "2026-09-09T20:00:00+00:00",
+    "horizon_wape_percent": {
+      "chronos2": {
+        "1": 2.1,
+        "2": 2.388,
+        "3": 2.618,
+        "4": 2.815,
+        "5": 2.957,
+        "6": 3.071,
+        "7": 3.174,
+        "8": 3.266,
+        "9": 3.346,
+        "10": 3.414,
+        "11": 3.494,
+        "12": 3.565,
+        "13": 3.632,
+        "14": 3.687,
+        "15": 3.752,
+        "16": 3.792,
+        "17": 3.833,
+        "18": 3.878,
+        "19": 3.945,
+        "20": 4.0,
+        "21": 4.057,
+        "22": 4.099,
+        "23": 4.21,
+        "24": 4.342
+      },
+      "lightgbm": {
+        "1": 2.788,
+        "2": 3.051,
+        "3": 3.264,
+        "4": 3.368,
+        "5": 3.426,
+        "6": 3.538,
+        "7": 3.671,
+        "8": 3.759,
+        "9": 3.824,
+        "10": 3.925,
+        "11": 3.988,
+        "12": 4.088,
+        "13": 4.174,
+        "14": 4.21,
+        "15": 4.209,
+        "16": 4.27,
+        "17": 4.298,
+        "18": 4.325,
+        "19": 4.302,
+        "20": 4.361,
+        "21": 4.359,
+        "22": 4.215,
+        "23": 4.476,
+        "24": 4.626
+      },
+      "weekly_naive": {
+        "1": 7.662,
+        "2": 7.659,
+        "3": 7.657,
+        "4": 7.655,
+        "5": 7.654,
+        "6": 7.653,
+        "7": 7.653,
+        "8": 7.652,
+        "9": 7.651,
+        "10": 7.651,
+        "11": 7.651,
+        "12": 7.65,
+        "13": 7.65,
+        "14": 7.649,
+        "15": 7.647,
+        "16": 7.644,
+        "17": 7.642,
+        "18": 7.64,
+        "19": 7.636,
+        "20": 7.633,
+        "21": 7.631,
+        "22": 7.631,
+        "23": 7.631,
+        "24": 7.631
+      }
+    },
+    "hour_source_status": {
+      "consolidated": 5760,
+      "missing": 12,
+      "provisional": 29388
+    },
+    "intervals": {
+      "chronos2": {
+        "coverage": 0.8582092638544252,
+        "interval_hours": 580320,
+        "interval_score_mw": 833.3929081247107,
+        "mean_width_mw": 550.4164428710938
+      },
+      "lightgbm": {
+        "coverage": 0.8387786049076371,
+        "interval_hours": 580320,
+        "interval_score_mw": 1021.4628050391458,
+        "mean_width_mw": 601.9061144535036
+      }
+    },
+    "models": {
+      "chronos2": {
+        "bias_mw": -29.98594042312879,
+        "eligible": 580320,
+        "equal_region_wape_percent": 3.693643422526199,
+        "expected": 580608,
+        "forecast_coverage": 1.0,
+        "input_eligible": 580608,
+        "mae_mw": 146.27646907083843,
+        "observation_coverage": 0.9995039682539683,
+        "predicted": 580608,
+        "rmse_mw": 216.40858419607628,
+        "wape_percent": 3.476942368634225
+      },
+      "lightgbm": {
+        "bias_mw": 4.954712449066898,
+        "eligible": 580320,
+        "equal_region_wape_percent": 4.2068224646289725,
+        "expected": 580608,
+        "forecast_coverage": 1.0,
+        "input_eligible": 580608,
+        "mae_mw": 165.69795797890578,
+        "observation_coverage": 0.9995039682539683,
+        "predicted": 580608,
+        "rmse_mw": 236.34687701227878,
+        "wape_percent": 3.938584614139324
+      },
+      "weekly_naive": {
+        "bias_mw": -152.77837572373863,
+        "eligible": 580320,
+        "equal_region_wape_percent": 7.770166629999086,
+        "expected": 580608,
+        "forecast_coverage": 1.0,
+        "input_eligible": 580608,
+        "mae_mw": 321.68485490763715,
+        "observation_coverage": 0.9995039682539683,
+        "predicted": 580608,
+        "rmse_mw": 485.3784283953169,
+        "wape_percent": 7.64634058014254
+      }
+    },
+    "origins": [
+      "2026-09-11T00:00:00+00:00",
+      "2026-12-10T23:00:00+00:00",
+      2184
+    ],
+    "paired_chronos2_minus_lightgbm": {
+      "block_days": 7,
+      "interpretation": "candidate minus reference; negative favours candidate",
+      "lower_pp": -0.875689692854234,
+      "repetitions": 1000,
+      "upper_pp": -0.18878577450339998
+    },
+    "regional_wape_percent": {
+      "chronos2": {
+        "11": 2.875,
+        "24": 4.293,
+        "27": 5.532,
+        "28": 3.39,
+        "32": 3.053,
+        "44": 3.414,
+        "52": 3.723,
+        "53": 3.849,
+        "75": 4.838,
+        "76": 3.549,
+        "84": 3.069,
+        "93": 2.739
+      },
+      "lightgbm": {
+        "11": 3.404,
+        "24": 4.864,
+        "27": 6.987,
+        "28": 3.809,
+        "32": 3.234,
+        "44": 3.814,
+        "52": 4.117,
+        "53": 4.333,
+        "75": 5.343,
+        "76": 4.03,
+        "84": 3.452,
+        "93": 3.097
+      },
+      "weekly_naive": {
+        "11": 7.416,
+        "24": 8.384,
+        "27": 9.302,
+        "28": 7.115,
+        "32": 6.365,
+        "44": 7.512,
+        "52": 7.165,
+        "53": 7.243,
+        "75": 10.317,
+        "76": 8.948,
+        "84": 7.324,
+        "93": 6.151
+      }
+    },
+    "release_id": "f050479dfd8fbde2f6e105e5e40538972e0e5345a118b6f27a3b3f2e7d195510"
+  }
+}
