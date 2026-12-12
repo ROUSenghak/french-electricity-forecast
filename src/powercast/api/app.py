@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, FiniteFloat
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from powercast.api.benchmark import benchmark_router
 from powercast.api.experiments import experiment_router
 from powercast.api.exploration import exploration_router
 from powercast.api.live import live_router
@@ -41,6 +42,12 @@ class Settings(BaseSettings):
     live_runtime: Path = Field(default_factory=runtime_path)
     release_evidence: Path = Path("artifacts/regional_release_v2")
     geography: Path | None = None
+    # Full retrospective benchmark output first; the committed two-horizon sample is the fallback.
+    benchmark: list[Path] = [
+        Path("artifacts/chronos2/predictions.parquet"),
+        Path("data/sample/retrospective_forecasts.parquet"),
+    ]
+    benchmark_record: Path = Path("docs/chronos2_evidence.json")
 
 
 class ForecastRequest(BaseModel):
@@ -294,7 +301,8 @@ def create_app(settings=None):
         try:
             app.state.service = ReplayService(settings)
         except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
-            LOGGER.exception("Replay startup failed")
+            # Optional archive: the application works without it.
+            LOGGER.warning("Legacy Ridge replay unavailable: %s", exc)
             app.state.startup_error = str(exc)
         yield
 
@@ -308,6 +316,9 @@ def create_app(settings=None):
         )
     )
     app.include_router(exploration_router(settings.live_runtime, settings.release_evidence))
+    app.include_router(
+        benchmark_router(settings.benchmark, settings.benchmark_record, settings.live_runtime)
+    )
 
     @app.get("/health/application")
     def application_ready():
@@ -327,6 +338,7 @@ def create_app(settings=None):
                 final_directory(settings.release_evidence) / "decision.json"
             ).exists(),
             "geography": (settings.geography or settings.experiments / "map.json").exists(),
+            "retrospective_forecasts": any(path.exists() for path in settings.benchmark),
         }
 
     @app.exception_handler(sqlite3.Error)

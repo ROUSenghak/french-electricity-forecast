@@ -4,6 +4,30 @@ Hourly electricity demand (MW) for 12 metropolitan French regions, forecast 1–
 RTE demand published up to two hours before each forecast. This is a scientific and portfolio
 project, not a production system.
 
+## Run the application
+
+Requirements: Python 3.12 and a native [`uv`](https://docs.astral.sh/uv/) (on Apple Silicon,
+`brew install uv` with the arm64 Homebrew in `/opt/homebrew`).
+
+```bash
+uv sync --locked --extra platform
+uv run python scripts/run_control_tower.py               # demonstration mode
+uv run python scripts/run_control_tower.py --live-worker # also issue a forecast every hour
+```
+
+Open <http://127.0.0.1:8501>. The application has four pages:
+
+- **Forecast**: pick a region and see expected demand for the next 24 hours, with a 90 % range
+  once the worker has collected enough recent errors (see the guide).
+- **Historical analysis**: compare past forecasts with the demand that actually occurred.
+- **Model comparison**: the deployed LightGBM model against Chronos-2 and simpler baselines.
+- **About**: data, method and limitations in plain language.
+
+Technical checks (worker heartbeat, data freshness, job log) are under **Technical › System
+status**. Without a running worker, the Forecast page shows the most recent stored forecast and
+says it is not current. The other pages work from stored or bundled results. See
+[the application guide](docs/control_tower.md) for details and troubleshooting.
+
 ## Results
 
 Scores are mean regional WAPE (lower is better). The forecasts compared in each window are identical across models.
@@ -37,18 +61,22 @@ with its [evidence file](docs/chronos2_evidence.json).
 
 ## What a fresh checkout contains
 
-- Generated artifacts (`artifacts/`, `reports/`) and raw data are Git-ignored. The final-evidence
-  and replay views report them as unavailable until they are regenerated. The release package
-  lives in the local runtime (`~/Library/Application Support/Powercast/runtime`).
-- Tests: 179 pass. 9 skip because they need those generated artifacts (full RTE archive, regional
-  benchmark, weather comparison, combined experiment, parameter study, replay snapshots,
+- Generated artifacts (`artifacts/`, `reports/`) and raw data are Git-ignored. The release package
+  and live database live in the local runtime (`~/Library/Application Support/Powercast/runtime`).
+- `data/sample/retrospective_forecasts.parquet` (2.6 MB) holds the 1- and 24-hour-ahead rows of
+  the Sep–Dec 2026 benchmark, so Historical analysis and Model comparison work without them.
+- The hourly 2024 test predictions are no longer on disk. Only their checksums and scores remain,
+  in the release's `decision.json`. The 2024 results are reported from that record.
+- Tests: 176 pass. 8 skip because they need generated artifacts (full RTE archive, regional
+  benchmark, weather comparison, combined experiment, parameter study, experiment snapshot,
   canonical feature artifacts).
 
 ## Documentation
 
-- [Control tower guide](docs/control_tower.md) and [model guide](docs/control_tower_model_guide.md)
+- [Application guide](docs/control_tower.md) and [Chronos-2 benchmark](docs/chronos2_benchmark.md)
 - [Regional release runbook](docs/regional_release_v2.md) and [repository map](docs/repository_map.md)
-- [Source-quality amendment](docs/source_quality_amendment.md)
+- [Source-quality amendment](docs/source_quality_amendment.md); earlier dashboards in
+  [the archive](docs/archive/README.md)
 
 ## Background
 
@@ -75,14 +103,6 @@ into schema/structure, data quality, ML-specific checks and pipeline gates. Its
 [PDF and build instructions](docs/datasets/README.md) preserve the dated dataset dictionary
 and distinguish enforced controls from proposed improvements.
 
-The dashboard has **Live forecasts**, **Historical replay**, **Model performance**,
-**System health**, and **Research and archive** workspaces. Live forecasts need a verified active
-release and a running worker (`--live-worker`); missed jobs are shown explicitly.
-
-Optional [3D forecast profiles and regional error radar](docs/forecast_perspectives.md) extend
-the regional workspaces. They share the selected forecast origin, preserve missing data, and
-include explanations and exercises for interpreting the charts.
-
 ## Setup
 
 Requirements: [`uv`](https://docs.astral.sh/uv/) and Python 3.12.
@@ -95,10 +115,11 @@ uv run pytest
 `uv` reads `.python-version`, creates `.venv`, installs the project in editable mode, and
 uses the committed `uv.lock` for reproducible resolution.
 
-On Apple Silicon, use a native arm64 `uv`. An Intel (Rosetta) `uv` builds an x86_64 `.venv` whose
-LightGBM cannot load Homebrew's arm64 `libomp`. In an iCloud-synced folder (such as Desktop),
-iCloud marks `.venv/**/*.pth` hidden and Python then cannot import `powercast`; keep the
-environment outside iCloud, e.g. `export UV_PROJECT_ENVIRONMENT=~/.venvs/powercast`.
+On Apple Silicon, use a native arm64 `uv` (`/opt/homebrew/bin/uv`). An Intel `uv` runs Python
+under Rosetta and installs x86_64 wheels; LightGBM then fails to load. In an iCloud-synced
+folder (such as Desktop), iCloud marks `.venv/**/*.pth` hidden and Python cannot import
+`powercast`. This checkout's `.venv` is therefore a symlink to `~/.venvs/powercast`, outside
+iCloud. The [application guide](docs/control_tower.md) shows how to recreate it.
 
 ## RTE ingestion
 
@@ -354,17 +375,11 @@ for reruns. See [the learning guide](docs/regional_ridge_replay.md) for serializ
 inference, controlled comparisons, commands, exercises, and current replay limitations.
 Generated weather findings and PNG/PDF plots live in `reports/regional_weather_comparison/`.
 
-## Electricity consumption control tower
+## Application
 
-```bash
-uv sync --locked --extra platform
-uv run python scripts/run_control_tower.py
-```
-
-Open <http://127.0.0.1:8501>. The dashboard opens on **Live forecasts** from the active
-LightGBM release in the local runtime. Historical replay, the original Île-de-France Ridge bundle
-and the regional experiments are optional; missing artifacts are reported, not faked. See
-[the control tower guide](docs/control_tower.md) and [the regional explorer guide](docs/regional_explorer.md).
+See [Run the application](#run-the-application) and [the application guide](docs/control_tower.md).
+The earlier research API endpoints (Ridge replay, regional experiments, frozen-evidence views)
+remain available at <http://127.0.0.1:8000/docs> when their artifacts are present.
 
 ## Chronos-2 zero-shot benchmark
 

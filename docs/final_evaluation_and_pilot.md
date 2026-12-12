@@ -9,7 +9,7 @@ from this runbook or from the original failed attempt.
 Development is complete: 40 LightGBM trials, three full-horizon finalists and the baseline
 comparisons. Trial 36 was selected under the original 0.01 percentage-point
 simplicity tolerance and passed the amended final evaluation. The operational release uses
-a separate refit; see the [current control tower guide](control_tower.md). Trial 39 has the lowest development WAPE. The
+a separate refit; see the [application guide](control_tower.md). Trial 39 has the lowest development WAPE. The
 [development review](../reports/regional_release_v2/development_review.md) explains the choice,
 reconciles the scores and records the limits of the evidence.
 

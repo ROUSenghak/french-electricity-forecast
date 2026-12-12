@@ -171,7 +171,6 @@ def test_metadata_preflight_checks_quality_without_reading_targets(tmp_path, con
 def test_final_preflight_failure_is_visible_without_final_scores(tmp_path):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from streamlit.testing.v1 import AppTest
 
     from powercast.api.live import live_router
 
@@ -184,16 +183,6 @@ def test_final_preflight_failure_is_visible_without_final_scores(tmp_path):
     catalog = TestClient(api).get("/live/research/catalog").json()
     assert catalog["frozen"] and catalog["final_evaluation"] is None
     assert catalog["final_preflight_failure"] == failure
-    application = AppTest.from_string(
-        "from unittest.mock import patch\n"
-        "from powercast.dashboard.live import render_release_research\n"
-        f"catalog = {catalog!r}\n"
-        "with patch('streamlit.sidebar.radio', return_value='Final evaluation 2024'):\n"
-        "    render_release_research(lambda *args: catalog)\n"
-    ).run()
-    assert not application.exception
-    assert "No final scores exist" in application.error[0].value
-    assert not application.info  # Must not claim the targets remain unopened.
 
 
 def test_missing_prediction_not_hidden_by_missing_actual():
