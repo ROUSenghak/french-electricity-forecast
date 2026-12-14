@@ -10,6 +10,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from powercast.dashboard import france_map as fmap
 from powercast.serving.experiment_data import REGIONS
 
 API_URL = os.environ.get("POWERCAST_API_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -114,6 +115,80 @@ def band(chart, x, lower, upper, color, name):
 # ---------------------------------------------------------------- Forecast
 
 
+def select_region_from_map(key):
+    code = fmap.clicked_region(st.session_state.get(key, {}).get("selection"))
+    if code:
+        st.session_state.region = code
+
+
+def france_overview(rows, runs):
+    """All 12 regions for one issue time: totals, a map and a ranked table."""
+    frame = fmap.overview(rows, runs)
+    times = frame.groupby("horizon_hours").target_ts_utc.first().pipe(local)
+    st.subheader("All regions")
+    controls = st.columns([3, 2])
+    horizon = controls[0].select_slider(
+        "Hour shown on the map",
+        options=list(times.index),
+        format_func=lambda h: f"{times[h]:%a %H:%M}",
+        key="map_hour",
+    )
+    metric = controls[1].radio(
+        "Colour regions by",
+        [fmap.CHANGE, fmap.DEMAND],
+        horizontal=True,
+        key="map_metric",
+        help="Raw demand mostly shows which regions are large. The change against the same "
+        "hour last week shows where demand is unusually high or low.",
+    )
+    count = frame.region_code.nunique()
+    totals = frame.groupby("horizon_hours").prediction_mw.agg(["sum", "count"])
+    complete = totals.loc[totals["count"].eq(len(REGIONS)), "sum"]
+    tiles = st.columns(3)
+    tiles[0].metric(
+        f"Total of the 12 regions, {times[horizon]:%a %H:%M}",
+        mw(complete.get(horizon)),
+        help="Sum of the 12 regional forecasts. Corse is not included, so this is slightly "
+        "below RTE's national figure.",
+    )
+    if len(complete):
+        peak = complete.idxmax()
+        tiles[1].metric(f"Peak of the total, {times[peak]:%a %H:%M}", mw(complete[peak]))
+    else:
+        tiles[1].metric("Peak of the total", "—")
+    tiles[2].metric("Regions forecast", f"{count} of {len(REGIONS)}")
+    key = f"france_map_{st.session_state.get('region', '11')}"
+    st.plotly_chart(
+        fmap.france_map(frame, horizon, st.session_state.get("region", "11"), metric),
+        width="stretch",
+        key=key,
+        on_select=lambda: select_region_from_map(key),
+        selection_mode="points",
+        config={"displayModeBar": False},
+    )
+    with st.expander(f"All regions at {times[horizon]:%a %H:%M}, ranked"):
+        st.dataframe(
+            fmap.ranking(frame, horizon, metric),
+            hide_index=True,
+            width="stretch",
+            height=35 * (len(REGIONS) + 1) + 3,  # all 12 rows, no inner scrolling
+            column_config={
+                "Forecast (MW)": st.column_config.NumberColumn(format="localized"),
+                "vs last week (%)": st.column_config.NumberColumn(format="%+.1f %%"),
+            },
+        )
+    note = (
+        "Blue: lower than the same hour last week; red: higher. Last week is not always a "
+        "normal week (holidays, cold spells), so read this as change, not anomaly. "
+        if metric == fmap.CHANGE
+        else ""
+    )
+    st.caption(
+        note + "Click a region's dot to show it in detail below. Grey means no data, never "
+        "zero; overseas regions are not part of this forecast."
+    )
+
+
 def forecast_page():
     st.title("Electricity demand forecast")
     st.caption(
@@ -132,9 +207,8 @@ def forecast_page():
     if not origins:
         st.info("No forecast has been issued yet. Start the live worker (see the README).")
         return
-    left, right = st.columns(2)
-    region = region_picker(left)
-    issued = right.selectbox(
+    left, _ = st.columns(2)
+    issued = left.selectbox(
         "Forecast issued at",
         origins,
         format_func=lambda o: when(o) + (" · latest" if o == origins[0] else ""),
@@ -161,6 +235,10 @@ def forecast_page():
 
     view = api("GET", "/live/history/curve", params={"origin_ts_utc": issued})
     rows = pd.DataFrame(view["rows"])
+    if not rows.empty:
+        france_overview(rows, view["runs"])
+        st.divider()
+    region = region_picker(st.columns(2)[0])
     run = next((r for r in view["runs"] if r["region_code"] == region), None)
     if run is None or rows.empty:
         st.warning(
